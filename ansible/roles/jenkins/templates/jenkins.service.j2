@@ -23,7 +23,7 @@ ExecStartPre=-/usr/bin/docker create -m 0b -p 8080:8080 -p 50000:50000 \
   --volume jenkins-docker-certs:/certs/client \
   --volume jenkins-data:/var/jenkins_home \
   --volume /var/run/docker.sock:/var/run/docker.sock \
-  aaronkvanmeerten/ops-jenkins:latest
+  {{ jenkins_image }}
 ExecStart=/usr/bin/docker start -a jenkins
 ExecStop=-/usr/bin/docker stop --time=0 jenkins
 

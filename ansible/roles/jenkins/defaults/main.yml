@@ -8,6 +8,8 @@ jenkins_ssl_certificate: "{{ jitsi_net_ssl_certificate }}{{ jitsi_net_ssl_extras
 jenkins_ssl_dest_dir: /etc/nginx/ssl
 jenkins_ssl_key_name: "{{ jitsi_net_ssl_key_name }}"
 jenkins_install_flag: true
+# Pin a commit tag per site: a recreated container takes whatever :latest points to.
+jenkins_image: "aaronkvanmeerten/ops-jenkins:latest"
 
 # SAML SSO Configuration
 jenkins_saml_enabled: false
