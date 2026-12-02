@@ -501,6 +501,13 @@ var config = {
 {% endif %}
     prejoinConfig: {
         enabled: {% if jitsi_meet_enable_prejoin_page %}true{% else %}false{% endif %},
+{% if jitsi_meet_enable_precall_test %}
+        preCallTestEnabled: true,
+{% if jitsi_meet_precall_test_help_url %}
+        preCallTestHelpUrl: '{{ jitsi_meet_precall_test_help_url }}',
+{% endif %}
+        preCallTestICEUrl: '{{ jitsi_meet_precall_test_ice_url }}',
+{% endif %}
     },
 {% if jitsi_meet_moderated_service_url %}
     moderatedRoomServiceUrl: '{{ jitsi_meet_moderated_service_url }}',
