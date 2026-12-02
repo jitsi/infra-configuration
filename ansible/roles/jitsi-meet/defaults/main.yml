@@ -185,6 +185,8 @@ jitsi_meet_enable_lock_room_ten_digits: false
 jitsi_meet_enable_multi_domain: true
 jitsi_meet_enable_p2p: false
 jitsi_meet_enable_p2p_turn: false
+# the pre-join TURN check (config.prejoinConfig.preCallTestEnabled); needs jitsi_meet_precall_test_ice_url
+jitsi_meet_enable_precall_test: false
 jitsi_meet_enable_prejoin_page: true
 jitsi_meet_enable_room_api: false
 # let the bridge demux forwarded media by the RTP mid (config.flags.rtpMidDemuxEnabled); needs SSRC rewriting
@@ -253,6 +255,10 @@ jitsi_meet_p2p_preferred_mobile_codecs: "[ 'VP8', 'H264', 'VP9' ]"
 jitsi_meet_people_search_query_types: false
 jitsi_meet_performance_stats: false
 jitsi_meet_polls_disabled: false
+# optional page linked from the pre-join network warning, e.g. a full network test
+jitsi_meet_precall_test_help_url: false
+# returns { iceServers: [...] } with TURN credentials; must allow the meeting origin (CORS)
+jitsi_meet_precall_test_ice_url: false
 jitsi_meet_prefer_sctp: true
 jitsi_meet_prosody_deb_pkg_name: "jitsi-meet-prosody"
 jitsi_meet_prosody_deb_pkg_version: "{{ jitsi_meet_deb_pkg_version }}"
