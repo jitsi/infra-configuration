@@ -898,6 +898,9 @@ Component "breakout.{{ prosody_domain_name }}" "muc"
 {% if prosody_meet_webhooks_enabled %}
         "muc_webhooks";
 {% endif %}
+{% if prosody_meet_chat_history_url %}
+        "muc_chat_history";
+{% endif %}
 {% if prosody_limit_messages and prosody_limit_messages_load_module %}
         "muc_limit_messages";
 {% endif %}
