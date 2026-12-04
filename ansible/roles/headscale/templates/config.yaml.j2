@@ -1,0 +1,90 @@
+---
+server_url: https://{{ headscale_hostname }}
+listen_addr: {{ headscale_listen_addr }}
+metrics_listen_addr: 127.0.0.1:9090
+grpc_listen_addr: 127.0.0.1:50443
+grpc_allow_insecure: false
+trusted_proxies: []
+
+noise:
+  private_key_path: {{ headscale_data_dir }}/noise_private.key
+
+prefixes:
+  v4: 100.64.0.0/10
+  v6: fd7a:115c:a1e0::/48
+  allocation: sequential
+
+derp:
+  server:
+    enabled: true
+    region_id: {{ headscale_derp_region_id }}
+    region_code: "{{ headscale_derp_region_code }}"
+    region_name: "{{ headscale_derp_region_name }}"
+    verify_clients: true
+    stun_listen_addr: "{{ headscale_derp_stun_listen_addr }}"
+    private_key_path: {{ headscale_data_dir }}/derp_server_private.key
+    automatically_add_embedded_derp_region: true
+{% if headscale_public_ipv4 %}
+    ipv4: {{ headscale_public_ipv4 }}
+{% endif %}
+  urls: []
+  paths: []
+  auto_update_enabled: false
+  update_frequency: 3h
+
+disable_check_updates: true
+
+node:
+  expiry: {{ headscale_node_expiry }}
+  ephemeral:
+    inactivity_timeout: 30m
+  routes:
+    ha:
+      probe_interval: 10s
+      probe_timeout: 5s
+
+database:
+  type: sqlite
+  debug: false
+  gorm:
+    prepare_stmt: true
+    parameterized_queries: true
+    skip_err_record_not_found: true
+    slow_threshold: 1000
+  sqlite:
+    path: {{ headscale_data_dir }}/db.sqlite
+    write_ahead_log: true
+    wal_autocheckpoint: 1000
+
+tls_cert_path: {{ headscale_config_dir }}/ssl/{{ headscale_hostname }}.crt
+tls_key_path: {{ headscale_config_dir }}/ssl/{{ headscale_hostname }}.key
+
+log:
+  level: info
+  format: text
+
+policy:
+  mode: file
+  path: {{ headscale_config_dir }}/policy.hujson
+
+dns:
+  magic_dns: false
+  base_domain: {{ headscale_base_domain }}
+  override_local_dns: false
+  nameservers:
+    global: []
+    split: {}
+  search_domains: []
+  extra_records: []
+
+unix_socket: /var/run/headscale/headscale.sock
+unix_socket_permission: "0770"
+
+logtail:
+  enabled: false
+
+taildrop:
+  enabled: false
+
+auto_update:
+  enabled: false

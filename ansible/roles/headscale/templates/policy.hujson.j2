@@ -1,0 +1,24 @@
+{
+  "tagOwners": {
+    "{{ headscale_router_tag }}": []
+  },
+  "autoApprovers": {
+    "routes": {
+{% for route in headscale_routes %}
+      "{{ route }}": ["{{ headscale_router_tag }}"]{{ "," if not loop.last else "" }}
+{% endfor %}
+    }
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["autogroup:member"],
+      "dst": [
+{% for route in headscale_routes %}
+        "{{ route }}:*",
+{% endfor %}
+        "{{ headscale_router_tag }}:*"
+      ]
+    }
+  ]
+}

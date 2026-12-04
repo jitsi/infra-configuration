@@ -1,0 +1,20 @@
+---
+tailscale_version: "1.106.3"
+tailscale_apt_key_url: "https://pkgs.tailscale.com/stable/ubuntu/{{ ansible_distribution_release }}.noarmor.gpg"
+tailscale_apt_keyring: /usr/share/keyrings/tailscale-archive-keyring.gpg
+tailscale_apt_repo: "deb [signed-by={{ tailscale_apt_keyring }}] https://pkgs.tailscale.com/stable/ubuntu {{ ansible_distribution_release }} main"
+tailscale_router_control_hostname: "{{ hcv_environment }}-{{ oracle_region }}-headscale.jitsi.net"
+tailscale_router_login_server: "https://{{ tailscale_router_control_hostname }}"
+# tag carried by the join key; the policy auto-approves routes from it
+tailscale_router_tag: "tag:router"
+tailscale_router_hostname: "{{ ansible_hostname }}"
+# networks to advertise; default is the /16 this host sits in
+tailscale_router_routes:
+  - "{{ ansible_default_ipv4.address.split('.')[:2] | join('.') }}.0.0/16"
+# the control server runs on this host: resolve its name locally and mint the join key here
+tailscale_router_local_headscale: true
+# public address of this host; used for the local name when it answers from here, so the router
+# learns its public endpoint. Falls back to loopback
+tailscale_router_control_address: "{{ headscale_public_ipv4 | default('') }}"
+# join key for a router on its own host, created on the control server with --tags; unused when the control server is local
+tailscale_router_auth_key: ""

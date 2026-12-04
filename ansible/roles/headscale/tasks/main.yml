@@ -1,0 +1,93 @@
+---
+- name: Ensure the needrestart conf.d directory exists
+  ansible.builtin.file:
+    path: /etc/needrestart/conf.d
+    state: directory
+    mode: 0755
+
+- name: Keep needrestart from restarting headscale
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/90-headscale.conf
+    mode: 0644
+    content: |
+      $nrconf{override_rc}{qr(^headscale\.service$)} = 0;
+
+- name: Download the headscale package
+  ansible.builtin.get_url:
+    url: "{{ headscale_deb_url }}"
+    dest: "/var/cache/headscale_{{ headscale_version }}_{{ headscale_deb_arch }}.deb"
+    checksum: "{{ headscale_deb_checksums[headscale_deb_arch] }}"
+    mode: 0644
+
+- name: Install the headscale package
+  ansible.builtin.apt:
+    deb: "/var/cache/headscale_{{ headscale_version }}_{{ headscale_deb_arch }}.deb"
+  notify: Restart headscale
+
+- name: Ensure the headscale ssl dir exists
+  ansible.builtin.file:
+    path: "{{ headscale_config_dir }}/ssl"
+    state: directory
+    owner: headscale
+    group: headscale
+    mode: 0750
+
+- name: Copy SSL certificate
+  ansible.builtin.copy:
+    content: "{{ headscale_ssl_certificate }}"
+    dest: "{{ headscale_config_dir }}/ssl/{{ headscale_hostname }}.crt"
+    owner: headscale
+    group: headscale
+    mode: 0644
+  notify: Restart headscale
+
+- name: Copy SSL private key
+  ansible.builtin.copy:
+    content: "{{ headscale_ssl_key_name }}"
+    dest: "{{ headscale_config_dir }}/ssl/{{ headscale_hostname }}.key"
+    owner: headscale
+    group: headscale
+    mode: 0600
+  notify: Restart headscale
+
+- name: Configure the headscale policy
+  ansible.builtin.template:
+    src: policy.hujson.j2
+    dest: "{{ headscale_config_dir }}/policy.hujson"
+    owner: root
+    group: headscale
+    mode: 0640
+  notify: Restart headscale
+
+- name: Configure headscale
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ headscale_config_dir }}/config.yaml"
+    owner: root
+    group: headscale
+    mode: 0640
+  notify: Restart headscale
+
+- name: Enable and start headscale
+  ansible.builtin.service:
+    name: headscale
+    state: started
+    enabled: true
+
+# after the first start: systemd creates the state directory for the service user
+- name: Check the headscale configuration
+  ansible.builtin.command: runuser -u headscale -- headscale configtest
+  changed_when: false
+
+- name: Restart headscale now if its configuration changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for headscale to answer
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ headscale_listen_addr.split(':')[-1] }}/health"
+    validate_certs: false
+    status_code: 200
+  register: headscale_health
+  until: headscale_health.status == 200
+  retries: 12
+  delay: 5

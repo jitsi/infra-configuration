@@ -1,0 +1,46 @@
+---
+- name: Configure a headscale control server with a tailscale subnet router
+  hosts: all
+  gather_facts: true
+  become_user: root
+  become: true
+  strategy: free
+  vars_files:
+    - secrets/ssh-users.yml
+    - secrets/ssl-certificates.yml
+    - secrets/crowdstrike.yml
+    - config/vars.yml
+    - sites/{{ hcv_environment }}/vars.yml
+  vars:
+    shard_role: headscale
+  pre_tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+      async: 300
+      poll: 10
+      retries: 3
+      delay: 10
+    - name: Read the instance metadata
+      ansible.builtin.uri:
+        url: http://169.254.169.254/opc/v1/instance/
+        return_content: true
+      register: headscale_instance_metadata
+      failed_when: false
+      when: cloud_provider | default('') == 'oracle'
+    - name: Set the public address fact from the public_ip tag written at boot
+      ansible.builtin.set_fact:
+        headscale_public_ipv4: "{{ ((headscale_instance_metadata.json | default({})).freeformTags | default({})).public_ip | default('') }}"
+
+  roles:
+    - { role: "sshusers", tags: "ssh" }
+    - { role: "fail2ban", tags: "fail2ban" }
+    - { role: "unattended-upgrades", tags: "unattended-upgrades"}
+    - { role: "ntp", tags: "ntp"}
+    - { role: "logrotate", tags: "logrotate"}
+    - { role: "journald", tags: "journald"}
+    - { role: "rsyslog", rsyslog_install_flag: false,  tags: "rsyslog"}
+    - { role: "iptables-headscale", tags: "iptables"}
+    - { role: "headscale", tags: "headscale"}
+    - { role: "tailscale-router", tags: "tailscale-router"}
+    - { role: "falcon-sensor", tags: "falcon-sensor", when: falcon_sensor_install_flag}

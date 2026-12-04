@@ -1,0 +1,26 @@
+---
+headscale_version: "0.29.8"
+headscale_deb_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+headscale_deb_url: "https://github.com/juanfont/headscale/releases/download/v{{ headscale_version }}/headscale_{{ headscale_version }}_linux_{{ headscale_deb_arch }}.deb"
+headscale_deb_checksums:
+  amd64: "sha256:11033dcbf681ff0d143fa1f4f9360ac69fe87d52e09228d4bd51c5d68577be50"
+  arm64: "sha256:9b81f14bd06486b2dc4b9eb3ef05e6df693cb6c0cbcf052fa09a1e05fd458b3d"
+headscale_config_dir: /etc/headscale
+headscale_data_dir: /var/lib/headscale
+headscale_hostname: "{{ hcv_environment }}-{{ oracle_region }}-headscale.jitsi.net"
+headscale_listen_addr: "0.0.0.0:443"
+headscale_ssl_certificate: "{{ jitsi_net_ssl_certificate }}{{ jitsi_net_ssl_extras }}"
+headscale_ssl_key_name: "{{ jitsi_net_ssl_key_name }}"
+headscale_base_domain: "tailnet.internal"
+headscale_derp_region_id: 900
+headscale_derp_region_code: "{{ oracle_region }}"
+headscale_derp_region_name: "{{ hcv_environment }} {{ oracle_region }}"
+headscale_derp_stun_listen_addr: "0.0.0.0:3478"
+# public address of this host, added to the relay map when known
+headscale_public_ipv4: ""
+# 0 disables node expiry
+headscale_node_expiry: "0"
+headscale_router_tag: "tag:router"
+# networks that tagged routers may advertise and that members may reach; default is the /16 this host sits in
+headscale_routes:
+  - "{{ ansible_default_ipv4.address.split('.')[:2] | join('.') }}.0.0/16"
