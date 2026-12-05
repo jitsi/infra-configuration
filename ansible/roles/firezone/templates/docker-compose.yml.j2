@@ -11,7 +11,7 @@ version: '3.7'
 
 services:
   firezone:
-    image: firezone/firezone:${VERSION:-latest}
+    image: {{ firezone_image }}
     ports:
       - "13000:13000"
       - ${WIREGUARD_PORT:-51820}:${WIREGUARD_PORT:-51820}/udp

@@ -1,5 +1,6 @@
 ---
 firezone_email: "email@example.com"
+firezone_image: "l4rm4nd/firezone:7.2.32@sha256:f6800b87146328e8af9fcebe89e022e5a0288a6e5c92ca01005406e63227914e"
 firezone_network_ips: "10.0.0.0/8,fd00::/8"
 firezone_nginx_dir: "/etc/nginx"
 firezone_nginx_site_dir: "{{ firezone_nginx_dir }}/conf.d"
