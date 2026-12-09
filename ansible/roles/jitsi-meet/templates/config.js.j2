@@ -503,6 +503,9 @@ var config = {
 {% endif %}
 {% endif %}
     prejoinConfig: {
+{% if jitsi_meet_disable_prejoin_audio_choice %}
+        disableAudioChoice: true,
+{% endif %}
         enabled: {% if jitsi_meet_enable_prejoin_page %}true{% else %}false{% endif %},
 {% if jitsi_meet_enable_precall_test %}
         preCallTestEnabled: true,
@@ -511,9 +514,21 @@ var config = {
 {% endif %}
         preCallTestICEUrl: '{{ jitsi_meet_precall_test_ice_url }}',
 {% endif %}
+{% if not jitsi_meet_show_prejoin_audio_test %}
+        showAudioTest: false,
+{% endif %}
     },
 {% if jitsi_meet_moderated_service_url %}
     moderatedRoomServiceUrl: '{{ jitsi_meet_moderated_service_url }}',
+{% endif %}
+{% if jitsi_meet_disabled_media_notifications %}
+    disabledNotifications: {{ jitsi_meet_disabled_media_notifications | to_json }},
+{% endif %}
+{% if jitsi_meet_disable_permission_guidance_dialog %}
+    disablePermissionGuidanceDialog: true,
+{% endif %}
+{% if jitsi_meet_disable_permission_prompt_dialog %}
+    disablePermissionPromptDialog: true,
 {% endif %}
 {% if jitsi_meet_polls_disabled %}
     disablePolls: true,
