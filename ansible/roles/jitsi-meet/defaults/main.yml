@@ -144,12 +144,20 @@ jitsi_meet_default_remote_displayname: false
 jitsi_meet_disable_av1_decode_for_ff: true
 jitsi_meet_disable_firefox_p2p: false
 jitsi_meet_disable_iframe_api: false
+# hide the dialog that guides the user to unblock the mic or camera (config.disablePermissionGuidanceDialog)
+jitsi_meet_disable_permission_guidance_dialog: false
+# hide the dialog shown before the browser asks for the mic or camera (config.disablePermissionPromptDialog)
+jitsi_meet_disable_permission_prompt_dialog: false
+# keep the join by phone dialog and don't offer phone audio (config.prejoinConfig.disableAudioChoice)
+jitsi_meet_disable_prejoin_audio_choice: false
 jitsi_meet_disable_reactions: false
 jitsi_meet_disable_reactions_moderation: false
 jitsi_meet_disable_record_audio_notification: false
 jitsi_meet_disable_speaker_stats_search: false
 jitsi_meet_disable_ssrc_rewriting: false
 jitsi_meet_disable_stage_filmstrip: false
+# notifications to hide, by title key, e.g. ['notify.mediaConnectivityFailed'] (config.disabledNotifications)
+jitsi_meet_disabled_notifications: []
 jitsi_meet_domain_name: "{{ environment_domain_name }}"
 jitsi_meet_download_apps_url: false
 jitsi_meet_dropbox_app_key: false
@@ -285,6 +293,8 @@ jitsi_meet_show_breakout_room_join_permissions_setting: false
 jitsi_meet_show_chat_permissions_setting: true
 jitsi_meet_show_end_poll_button: false
 jitsi_meet_show_poll_single_answer_setting: false
+# offer the audio test in the pre-join camera preview (config.prejoinConfig.showAudioTest)
+jitsi_meet_show_prejoin_audio_test: true
 jitsi_meet_show_shared_video_permissions_setting: false
 jitsi_meet_show_spot_consent_dialog: false
 jitsi_meet_signal_api_server_name: "signal-api-{{ jitsi_meet_domain_name }}"
