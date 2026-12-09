@@ -165,7 +165,7 @@ jitsi_meet_dump_transcript: false
 jitsi_meet_e2eping_enabled: false
 jitsi_meet_enable_advanced_audio_settings: false
 # switch the speaker through lib-jitsi-meet's audio output manager (config.audioOutput.manager)
-jitsi_meet_enable_audio_output_manager: false
+jitsi_meet_enable_audio_output_manager: true
 jitsi_meet_enable_audio_translation: true
 jitsi_meet_enable_calendar: false
 jitsi_meet_enable_colibri_websockets: false
