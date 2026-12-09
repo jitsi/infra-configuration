@@ -521,8 +521,8 @@ var config = {
 {% if jitsi_meet_moderated_service_url %}
     moderatedRoomServiceUrl: '{{ jitsi_meet_moderated_service_url }}',
 {% endif %}
-{% if jitsi_meet_disabled_notifications %}
-    disabledNotifications: {{ jitsi_meet_disabled_notifications | to_json }},
+{% if jitsi_meet_disabled_media_notifications %}
+    disabledNotifications: {{ jitsi_meet_disabled_media_notifications | to_json }},
 {% endif %}
 {% if jitsi_meet_disable_permission_guidance_dialog %}
     disablePermissionGuidanceDialog: true,

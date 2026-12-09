@@ -157,7 +157,7 @@ jitsi_meet_disable_speaker_stats_search: false
 jitsi_meet_disable_ssrc_rewriting: false
 jitsi_meet_disable_stage_filmstrip: false
 # notifications to hide, by title key, e.g. ['notify.mediaConnectivityFailed'] (config.disabledNotifications)
-jitsi_meet_disabled_notifications: []
+jitsi_meet_disabled_media_notifications: []
 jitsi_meet_domain_name: "{{ environment_domain_name }}"
 jitsi_meet_download_apps_url: false
 jitsi_meet_dropbox_app_key: false
