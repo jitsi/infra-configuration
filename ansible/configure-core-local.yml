@@ -193,7 +193,7 @@
     - { role: "sshusers", tags: "ssh" }
     - { role: "logrotate", tags: "logrotate", logrotate_rules_core_enabled: true}
     - { role: "journald", tags: "journald"}
-    - { role: "vector", tags: "vector", when: core_vector_enabled}
+    - { role: "vector", tags: "vector", when: core_vector_enabled, vector_install_flag: false }
     - { role: "rsyslog", tags: "rsyslog", rsyslog_install_flag: false, rsyslog_tcp_output_enabled: "{{ core_vector_enabled }}" }
     - role: "wavefront"
       tags: "telegraf"
