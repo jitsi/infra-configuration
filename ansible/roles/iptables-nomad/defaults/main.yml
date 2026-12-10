@@ -1,6 +1,6 @@
 ---
-# Must be a list, such as ["1935"] or ["1935:1940"]. A bare port or an empty
-# key fails the loop, and with it the boot of every node that runs this role.
-# The list is site-wide: every node in the site that runs this role opens these
-# ports, not only the general pool.
-iptables_nomad_extra_tcp_ports: []
+# Maps a nomad_pool_type to a list of ports, such as
+# { general: ["1935", "1940:1945"] }. Nodes without a nomad_pool_type, or with
+# a type that has no key, open nothing. A bare port or an empty value fails the
+# loop, and with it the boot of every node of that pool type.
+iptables_nomad_extra_tcp_ports_by_pool_type: {}

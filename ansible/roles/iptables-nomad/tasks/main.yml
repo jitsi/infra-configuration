@@ -53,7 +53,7 @@
     jump: ACCEPT
     action: insert
     comment: Added via ansible post-launch configuration script
-  loop: "{{ iptables_nomad_extra_tcp_ports }}"
+  loop: "{{ iptables_nomad_extra_tcp_ports_by_pool_type[nomad_pool_type | default('')] | default([]) }}"
 - name: Open nomad ephemeral TCP ports 20000:32000 via iptables
   ansible.builtin.iptables:
     chain: INPUT
