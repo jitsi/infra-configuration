@@ -30,10 +30,10 @@
     - name: Set instance id fact
       ansible.builtin.set_fact:
         cloud_instance_id: "{{ instance_result.json.id }}"
-    - name: Install datadog apt keys
-      ansible.builtin.apt_key:
-        url: "https://keys.datadoghq.com/DATADOG_APT_KEY_CURRENT.public"
-        state: present
+    - name: Install vector apt key
+      ansible.builtin.include_role:
+        name: vector
+        tasks_from: apt-key.yml
     - name: Install vector apt repository
       ansible.builtin.apt_repository:
         repo: "{{ vector_apt_repo }}"

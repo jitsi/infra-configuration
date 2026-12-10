@@ -1,6 +1,14 @@
 ---
 top_level_domain: jitsi.net
-vector_apt_repo: deb https://apt.vector.dev stable vector-0
+# apt.vector.dev has been signed by Vector's own package key since November
+# 2026 (signing subkey E49714E41E4A57313AACFC333C9F4A9B1ACBAD72). The Datadog
+# APT keys no longer verify it, and apt fails with NO_PUBKEY 3C9F4A9B1ACBAD72.
+# The URL and primary fingerprint are the ones in Vector's setup script,
+# distribution/repositories/setup.sh in vectordotdev/vector.
+vector_apt_key_url: https://install.datadoghq.com/vector/keys/vector-packages.asc
+vector_apt_key_fingerprint: FBC83025C7F26E39DBCCDCD9ED518768DAA61968
+vector_apt_keyring: /etc/apt/keyrings/vector-packages.asc
+vector_apt_repo: "deb [signed-by={{ vector_apt_keyring }}] https://apt.vector.dev stable vector-0"
 vector_cloud_instance_id: "{{ cloud_instance_id | default('default') }}"
 vector_cloud_region: "{{ oracle_region }}"
 vector_configure_flag: true

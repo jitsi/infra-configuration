@@ -1,0 +1,66 @@
+---
+# apt.vector.dev is signed by Vector's own package key, not by the Datadog APT
+# keys. The key is published ASCII-armored and apt reads that form directly, so
+# it goes to disk as-is and is scoped to the vector repo with signed-by rather
+# than trusted for every source through apt-key.
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: "{{ vector_apt_keyring | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The key file is checked against the primary fingerprint, as Vector's own
+# setup script does, so a key added or swapped at the URL is never trusted. A
+# new signing subkey under the same primary passes without a change here.
+- name: Install and verify vector apt key
+  block:
+    - name: Download vector apt key
+      ansible.builtin.get_url:
+        url: "{{ vector_apt_key_url }}"
+        dest: "{{ vector_apt_keyring }}"
+        force: true
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Read vector apt key primary fingerprints
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --show-keys --with-colons --fixed-list-mode {{ vector_apt_keyring }} \
+          | awk -F: '$1 == "pub" { primary = 1; next } primary && $1 == "fpr" { print $10; primary = 0 }'
+      args:
+        executable: /bin/bash
+      register: vector_apt_key_fingerprints
+      changed_when: false
+      check_mode: false
+
+    - name: Check vector apt key fingerprint
+      ansible.builtin.assert:
+        that:
+          - vector_apt_key_fingerprints.stdout_lines == [vector_apt_key_fingerprint]
+        fail_msg: >-
+          {{ vector_apt_key_url }} holds primary key(s)
+          {{ vector_apt_key_fingerprints.stdout_lines | join(', ') }},
+          expected only {{ vector_apt_key_fingerprint }}
+        quiet: true
+  rescue:
+    - name: Remove unverified vector apt key
+      ansible.builtin.file:
+        path: "{{ vector_apt_keyring }}"
+        state: absent
+
+    - name: Fail on unverified vector apt key
+      ansible.builtin.fail:
+        msg: "{{ ansible_failed_result.msg | default('Could not install the vector apt key') }}"
+
+# A run that failed on the old key left this line behind, since the repo is
+# removed only after the install. apt refuses the same URI with and without
+# signed-by in one source list, so drop it before the signed-by line is added.
+- name: Remove vector apt repository without signed-by
+  ansible.builtin.apt_repository:
+    repo: deb https://apt.vector.dev stable vector-0
+    state: absent
+    filename: "vector"
+    update_cache: false
