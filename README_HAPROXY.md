@@ -52,9 +52,11 @@ will always be used to generate the configuration.
 
 Most HAProxy configuration is in the `hcv-haproxy-configure` role.
 
-Before each reload, systemd saves the server states to `haproxy_state_file`.
-HAProxy loads them at start, so agent drains and agent weights survive a reload.
-A manual `drain` or `maint` on a `no-check` server, such as a shard backend, also survives a reload.
+Before each reload and each stop, systemd saves the server states to `haproxy_state_file`.
+HAProxy loads that file when it starts again, so agent drains and agent weights survive a reload.
+After a crash or a reboot, the saved states are lost or out of date.
+A manual `drain` or `maint` survives a reload on a server with no agent check, such as a shard backend.
+On a server with an agent check, the next agent reply overrides the saved state.
 
 ### haproxy upgrade checklist
 
