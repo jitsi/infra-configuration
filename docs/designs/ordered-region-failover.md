@@ -697,6 +697,10 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
     *   **Load:** `curl -X POST "https://<haproxy>/http-bind?room=<name>"` for each new room. The `/http-bind` path makes HAProxy set `X-StickTokenFlag`, so HAProxy stores the stick entry. Count rooms per shard from the stub replies.
     *   **Split rooms:** Send the first request of each room to both HAProxies at the same time. A room is split if the 2 replies name different shards.
         Do not compare `show table nodes`, because peers make the 2 tables converge.
+        Give each room a new name. A name from an earlier run matches its old stick entry.
+        Send the rooms at a fixed rate. A request takes about 2 ms, so an unpaced run ends in 1 drain state.
+    *   **Agent lag:** The stub agent reads `$SOCAT_PEERADDR` and answers the second HAProxy from a second file.
+        A test writes that file a fixed time after the first file. This sets how long the 2 HAProxies see different states.
     *   **Alert tests:** Write a `promtool test rules` file with `input_series` for each alert case, against the plain rules file from the static checks.
 *   **Lab tests.** Test 8 is the gate of Phase 1, and it runs on the current template plus item 1. The other tests are the Phase 2 gate:
     1.  Record `nbsrv` and `haproxy_backend_active_servers` for each state. The expected `nbsrv` values are: `up ready` 1, `up drain` 0, `up ready 0%` 0, `down` 0, a stopped agent after a drain 0, and 0 usable active servers with 1 usable backup 1.
@@ -712,8 +716,15 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
         Start HAProxy with an empty state file. HAProxy starts. Start HAProxy with no state file. HAProxy starts.
         Restore a drained server from the state file while its agent replies `up ready`. The server is ready again within 1 agent interval.
         Run every part of test 8 with the global `chroot /var/lib/haproxy`, as in production.
-    9.  Run 2 HAProxies with agent timers out of phase. Count split rooms during drain changes, first with the switch off and then on.
-        The split count with the switch on is not higher than with it off.
+    9.  Split rooms, in 2 parts. Part a shows that the tier change adds no split. Part b shows that agent lag splits as many rooms as before.
+        A count from free-running agent timers does not work as a test. With a 2-second agent interval, it changed from 0% to 45% between runs.
+        *   9a: Give both HAProxies the same agent replies. Hold 3 states: home usable, 1 of 2 home shards drained, and home drained.
+            In each state, send 300 new rooms with the switch off and 300 with it on. No room is split.
+        *   9b: Set the agent interval to 100 ms. The second HAProxy sees each agent change exactly 1.0 second after the first.
+            Change the home shards between drain and ready at random gaps of 2.5 to 3.5 seconds.
+            Send 20 new rooms per second for 30 seconds. Do 3 runs with the switch off and 3 with it on, in turns.
+            The mean split rate with the switch on is at most 2 points above the mean with it off.
+            The mean with the switch off is within 5 points of 25%, the share of time in which the 2 HAProxies disagree. If not, the lab setup is wrong.
     10. Drain every shard. HAProxy returns 503, and the `HAProxy_No_Usable_Shards` promtool case fires.
     11. Set the Consul key to `on`, then to `off`. Routing changes with no reload.
         Set the key to `On` and then to `true`. The map holds `tiers off` both times.
