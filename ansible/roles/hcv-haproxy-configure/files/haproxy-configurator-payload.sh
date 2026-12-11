@@ -54,7 +54,7 @@ if [[ "$FINAL_EXIT" -eq 0 ]]; then
 
     service haproxy reload
     if [[ $? -gt 0 ]]; then
-        log_Msg "haproxy failed to reload"
+        log_msg "haproxy failed to reload"
         echo -n "jitsi.config.haproxy.reconfig:0|c" | nc -4u -w1 localhost 8125
         FINAL_EXIT=1
     else
@@ -80,7 +80,7 @@ if [ $? -ne 0 ]; then
     cp /etc/haproxy/haproxy.cfg $DRAFT_CONFIG
     service consul-template reload
     if [[ $? -gt 0 ]]; then
-        log_Msg "consul-template failed to reload"
+        log_msg "consul-template failed to reload"
         FINAL_EXIT=1
     fi
 fi
