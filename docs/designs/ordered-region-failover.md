@@ -106,11 +106,14 @@ If the next region is also near its limit, the overflow moves on to the region a
 
 ## Open Questions
 
-*   **Unverified HAProxy behavior**: The design depends on 4 claims from the HAProxy 2.8 source. No lab test confirms them yet.
-    *   `nbsrv` returns 1 when no active server is usable but a backup is usable.
-    *   A weight-0 server that uses `track` follows the UP and DOWN state of an agent-checked server.
-    *   A stick match reaches an UP server at weight 0.
-    *   An agent `down` reply uses the `fall` counter.
+*   **HAProxy behavior, checked**: The design depends on 4 claims from the HAProxy 2.8 source. A lab on HAProxy 2.8.33 checked them on 2026-12-11.
+    *   `nbsrv` returns 1 when no active server is usable but a backup is usable. Confirmed.
+    *   A weight-0 server that uses `track` follows the UP and DOWN state of an agent-checked server. Confirmed.
+    *   A stick match reaches an UP server at weight 0. Confirmed.
+    *   An agent `down` reply uses the `fall` counter. False. The agent check has its own counters, fixed at `fall 1` and `rise 1`.
+        1 `down` reply marks the server DOWN, and 1 `up` reply marks it UP. The `fall` and `rise` keywords set only the health check counters.
+        Every server line has `no-check`, so `haproxy_backend_fall_count` and `haproxy_backend_rise_count` have no effect today.
+        The design still holds: `release-N` and the tier backends change a shard's state after the same count, 1 reply.
 *   **Server-state file**: A lab test must show that agent drain and weight survive a reload with `load-server-state-from-file`. This test is the gate of Phase 1.
 *   **Width of tier 2**: The next 2 or the next 3 regions. `haproxy_tier_2_region_count` sets it, and the default is 2.
 *   **Metric cardinality**: telegraf and the Prometheus exporter on port 8405 collect metrics for every server line.
@@ -180,7 +183,8 @@ The template keeps only regions in `consul_wan_regions_oracle`.
 Each tier backend copies the `default-server`, balance, and stick lines of `release-N`.
 The `default-server` line sets `inter`, `fall`, and `rise` from the role defaults.
 The other lines are `balance hdr(X-StickToken)`, `hash-type consistent`, `hash-balance-factor 150`, and `stick match` and `stick store-request` on the `nodes` table.
-The same `fall` and `rise` values make both backends change a shard's state after the same number of checks.
+The agent check uses fixed counters of 1, so both backends change a shard's state after 1 agent reply.
+The `fall` and `rise` values have no effect on an agent check. The tier backends copy them only to keep the line the same as in `release-N`.
 The `nodes` table uses `srvkey addr`, so a stick match finds a server by address and port in any backend.
 
 Each tier backend lists every Consul-passing shard of every release, in 2 kinds of server lines:
@@ -321,6 +325,7 @@ On a `no-check` server, such as a shard backend, a manual state now stays until 
 
 *   **Return wave**: When 1 drained home shard returns, `nbsrv` of tier 1 becomes 1. Every new room of the region then goes to it.
     Today the same shard gets the same wave. On 2026-11-04, s27 changed state 4 times in 6 minutes.
+    A drain ends after 1 `ready` reply. A DOWN ends after 1 `up` reply, because the agent check has `rise 1`. HAProxy has no setting to change this count.
     Exit hysteresis in signal-sidecar is the fix, and it is not part of this design.
     Accepted: today has the same wave, and the CPU drain design owns the hysteresis fix.
 *   **Split rooms**: Each HAProxy reads agent state on its own 10-second timer.
@@ -526,7 +531,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
         For j != k, a Jinja `{% if %}` writes every shard of the region as a fallback line.
         For j == k, a consul-template `{{ if ne $shard.ServiceMeta.release_number $release_number }}` writes only shards of other releases.
         Copy the `default-server` line from `release-N` (line 347) exactly.
-        Without `fall` and `rise`, HAProxy uses its own defaults, 3 and 2, not the role values 2 and 3 (`defaults/main.yml` lines 6 and 9).
+        The `fall` and `rise` values do not change the agent check, which has fixed counters of 1. The copy keeps the 2 lines the same.
         The weight-0 lines get no `check` and no `agent-check`, because a tracking server must not have its own check.
         `option httpchk` and the `http-check` lines are left out. Every server line has `no-check`, so they have no effect in `release-N` either.
         The shard data comes from `service "signal@<dc>"` without `|any`, as in `release-N`.
@@ -704,7 +709,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
         Confirm that the 2 values are equal when a backend has no backups.
     2.  Confirm that `haproxy -c` accepts a `track` to an agent-only server in a backend that comes later in the file.
     3.  Confirm that a weight-0 `track` server goes DOWN and UP with its agent-checked server.
-        Count the agent `down` replies that mark a server DOWN in `release-N` and in a tier backend. The 2 counts are equal.
+        Count the agent `down` replies that mark a server DOWN in `release-N` and in a tier backend. The 2 counts are equal, and each is 1.
     4.  Send 1000 new stick tokens. They stay in the home region. With the home region drained, they spread over regions 2 and 3. The busiest shard gets at most 1.5 times the mean. With tier 2 also drained, they move to region 4.
     5.  A live room stays on a drained home shard through both HAProxies. A room created during failover stays on its tier-2 shard after the home region recovers. Test with and without `X-Room`.
     6.  Repeat test 4 with a tenant pin and with `?release=release-<n>`. Pinned rooms use the tiers of the pinned release.
