@@ -454,8 +454,8 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 |---|---|---|---|
 | 1 | State file: items 1 and 2 | infra-configuration | Before merge: lab test 8 passes. Before the prod-8x8 release: on stage-8x8, a reload keeps drained servers drained. Before Phase 3: 7 days in prod-8x8 with no `HAProxy_Reconfig_Failed`, and no `HAProxy_Redispatch_Rate_High` within 10 minutes after a reload. |
 | 2 | Lab tests 1-7, 9-12, and 14-17, and the cost render, on the Phase 3 branch | Local lab (scratch directory) | Every test passes, and the cost limits in Performance hold. If one of the 4 claims in Open Questions fails, stop and revise this design. |
-| 3 | Tier backends, rules, and switch: items 3-9 | infra-configuration | Before the prod-8x8 release: the render check on stage-8x8 passes. |
-| 4 | Alerts: item 10 | infra-provisioning | `promtool check rules` passes, and both rules appear in `/api/v1/rules` on stage-8x8. |
+| 3 | Tier backends, rules, and switch: items 3-8 | infra-configuration | Before the prod-8x8 release: the render check on stage-8x8 passes. |
+| 4 | Alerts: item 9 | infra-provisioning | `promtool check rules` passes, and both rules appear in `/api/v1/rules` on stage-8x8. |
 | 5 | Switch on, region by region | Consul KV | The production checks pass for each region. |
 
 ### Phase 1: agent state across reloads
@@ -541,7 +541,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 
 *   **Type / Scope**: Role defaults.
 *   **Proposed Changes**: Add `haproxy_tier_map_path: /etc/haproxy/maps/tiers.map` and `haproxy_tier_2_region_count: 2`.
-*   **Why**: The template, the role tasks, and 2 playbooks read the path. The template reads the count.
+*   **Why**: The template, the role tasks, and 1 playbook read the path. The template reads the count.
 
 #### 5. `ansible/roles/hcv-haproxy-configure/tasks/main.yml` (Modify)
 
@@ -590,15 +590,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 *   **Why**: `live.map` and `tenant.map` use the same consul-template mechanism. `update-haproxy-map.sh` loads the map through the admin socket with no reload.
     consul-template also renders the map on a new HAProxy, so a recycle keeps the value of the key.
 
-#### 8. `ansible/jvb-colibri-proxy-nginx.yml` (Modify)
-
-*   **Type / Scope**: Playbook that rewrites the consul-template config on an HAProxy for the colibri proxy.
-*   **Proposed Changes**: Add the same `tiers.map.template` entry as item 7 to `consul_template_templates`, after the `tenant.map.template` entry.
-    Add the same `src` line to its template file list.
-*   **Why**: This playbook sets its own full template list, and the consul-template role writes the whole config from it.
-    Without the entry, consul-template on that HAProxy stops watching `haproxy/<env>/tiers`, and the off switch does nothing there.
-
-#### 9. `README_HAPROXY.md` (Modify)
+#### 8. `README_HAPROXY.md` (Modify)
 
 *   **Type / Scope**: Documentation.
 *   **Proposed Changes**:
@@ -615,7 +607,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 
 ### Phase 4: alerts
 
-#### 10. `nomad/prometheus.hcl` in infra-provisioning (Modify, separate pull request)
+#### 9. `nomad/prometheus.hcl` in infra-provisioning (Modify, separate pull request)
 
 *   **Type / Scope**: Prometheus alert rules, in a different repository.
 *   **Proposed Changes**: Add these 2 rules to the `core_service_alerts` group:
@@ -679,8 +671,8 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 ### Verification Plan
 
 *   **Static Analysis & Linting**:
-    *   `ansible-lint ansible/configure-haproxy-local.yml ansible/jvb-colibri-proxy-nginx.yml ansible/roles/hcv-haproxy-configure`.
-    *   `ansible-playbook --syntax-check --vault-password-file .vault-password.txt ansible/configure-haproxy-local.yml ansible/jvb-colibri-proxy-nginx.yml`.
+    *   `ansible-lint ansible/configure-haproxy-local.yml ansible/roles/hcv-haproxy-configure`.
+    *   `ansible-playbook --syntax-check --vault-password-file .vault-password.txt ansible/configure-haproxy-local.yml`.
     *   `promtool check rules` on the 2 Phase 4 rules, copied into a plain rules file with `${var.dc}` replaced by `lab`.
 *   **Render check on stage-8x8** (after the Phase 3 stage release, with no Consul key `haproxy/stage-8x8/tiers`):
     *   `haproxy -c -f /etc/haproxy/haproxy.cfg` passes.
