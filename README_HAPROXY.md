@@ -88,7 +88,7 @@ date.
 
 Each release R has up to 3 tier backends: `release-R-t1`, `release-R-t2` and
 `release-R-t3`. Tier 1 is the home region of the HAProxy. Tier 2 is the next
-`haproxy_tier_2_region_count` regions, 2 by default. Tier 3 is every other
+`haproxy_tier_2_region_count` regions, 3 by default. Tier 3 is every other
 region. HAProxy writes no tier 3 when no region is left for it.
 
 The region order comes from `haproxy_regions_by_region` for the HAProxy region.

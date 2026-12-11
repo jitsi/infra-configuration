@@ -11,7 +11,7 @@
 The HAProxy config for signal shards fails a region over to 1 shard of the next region at a time. It does not use all of its shards.
 This design adds 3 HAProxy backends for each release, 1 for each step in the failover order. Each step is a tier.
 
-When every home-region shard of a release is unusable, new rooms spread over all shards of the next 2 regions.
+When every home-region shard of a release is unusable, new rooms spread over all shards of the next 3 regions.
 When those are also unusable, new rooms spread over all shards of every other region.
 The region order comes from `haproxy_regions_by_region` in `config/vars.yml`.
 Existing meetings stay on their shard, in every region.
@@ -40,7 +40,7 @@ The users are the people in meetings during a regional overload, and the on-call
 | Home region | The region of the HAProxy that receives the request. |
 | Release | A set of shards with the same `release_number` in Consul. The live release comes from the Consul key `releases/<env>/live` and the live map. |
 | Release backend | The existing backend `release-N`. It lists home-region shards of release N as active servers, and every other passing shard as `backup`. |
-| Tier | 1 step in the failover order for 1 release. Tier 1 is the home region. Tier 2 is the next 2 regions in `haproxy_regions_by_region`. Tier 3 is every other region. |
+| Tier | 1 step in the failover order for 1 release. Tier 1 is the home region. Tier 2 is the next 3 regions in `haproxy_regions_by_region`. Tier 3 is every other region. |
 | Tier backend | A new backend for 1 tier, for example `release-7068-t2`. It lists every passing shard of every release. Only the shards of its release in its regions have a weight above 0. |
 | Stick token | The `X-StickToken` header. HAProxy sets it to `X-Group` plus `X-Room`, the room name. HAProxy stores it in the shared `nodes` table and uses it to send the next request of a meeting to the same shard. A stick match needs `X-Room`. A stick store also needs `X-StickTokenFlag`, which HAProxy sets for non-web requests. Peers copy every write to every HAProxy. Tier backends copy these lines unchanged. |
 | Tenant pin | A map from tenant to release, in `tenant.map`. See README_HAPROXY.md, "tenant pinning". `?release=release-<n>` in the URL overrides the pin for 1 request. |
@@ -77,7 +77,7 @@ If the next region is also near its limit, the overflow moves on to the region a
 
 ## Goals
 
-1.  If no home-region shard of the live release is usable, HAProxy spreads new rooms over the usable shards of the next 2 regions.
+1.  If no home-region shard of the live release is usable, HAProxy spreads new rooms over the usable shards of the next 3 regions.
     In lab test 4, 1 HAProxy holds 1000 new rooms open. The busiest shard of the tier holds at most 1.5 times the mean.
     `hash-balance-factor 150` sets this bound.
 2.  HAProxy sends new rooms to tier k+1 only when tier k has `nbsrv` 0.
@@ -115,7 +115,9 @@ If the next region is also near its limit, the overflow moves on to the region a
         Every server line has `no-check`, so `haproxy_backend_fall_count` and `haproxy_backend_rise_count` have no effect today.
         The design still holds: `release-N` and the tier backends change a shard's state after the same count, 1 reply.
 *   **Server-state file**: A lab test must show that agent drain and weight survive a reload with `load-server-state-from-file`. This test is the gate of Phase 1.
-*   **Width of tier 2**: The next 2 or the next 3 regions. `haproxy_tier_2_region_count` sets it, and the default is 2.
+*   **Width of tier 2**: Resolved: the next 3 regions. `haproxy_tier_2_region_count` sets it, and the default is 3.
+    The cost is the same for 2 and 3, because each tier backend lists every passing shard.
+    With 2, the tier 2 of us-ashburn-1 and us-phoenix-1 includes ca-toronto-1, which has no shards. Their tier 2 then held only 2 live-release shards.
 *   **Metric cardinality**: telegraf and the Prometheus exporter on port 8405 collect metrics for every server line.
     Tier backends multiply the server lines by about 4: 3 tier backends plus `release-N`. The lab must count the series before production.
 *   **Failover budget**: The concept asks for a budget of tier failovers per region per hour, but gives no number. A recording rule waits for this number.
@@ -124,9 +126,9 @@ If the next region is also near its limit, the overflow moves on to the region a
 
 ### CUJ 1: Home region fails over to the next region
 
-*   **Given**: The tier switch is on. Both live-release shards in ap-mumbai-1 are drained or DOWN. eu-frankfurt-1 has 3 usable live-release shards, and uk-london-1 has 2.
+*   **Given**: The tier switch is on. Both live-release shards in ap-mumbai-1 are drained or DOWN. eu-frankfurt-1 has 3 usable live-release shards, uk-london-1 has 2, and ap-tokyo-1 has 1.
 *   **When**: A user in India opens a new room. The request reaches the ap-mumbai-1 HAProxy.
-*   **Then**: HAProxy uses `release-7068-t2`, which holds eu-frankfurt-1 and uk-london-1. The room hashes to 1 of the 5 shards. Other new rooms spread over all 5.
+*   **Then**: HAProxy uses `release-7068-t2`, which holds eu-frankfurt-1, uk-london-1, and ap-tokyo-1. The room hashes to 1 of the 6 shards. Other new rooms spread over all 6.
 
 ### CUJ 2: An existing meeting stays on a drained shard
 
@@ -171,10 +173,10 @@ consul-template writes 3 tier backends for each release R. The name is `release-
 Jinja splits this HAProxy's region order, `ns.haproxy_datacenters`, into the 3 tiers:
 
 *   Tier 1 is the first region, the home region.
-*   Tier 2 is the next `haproxy_tier_2_region_count` regions, 2 by default.
+*   Tier 2 is the next `haproxy_tier_2_region_count` regions, 3 by default.
 *   Tier 3 is every other region. If no region is left, the template writes no tier 3.
 
-For ap-mumbai-1, tier 2 is eu-frankfurt-1 and uk-london-1. Tier 3 is the other 6 regions.
+For ap-mumbai-1, tier 2 is eu-frankfurt-1, uk-london-1, and ap-tokyo-1. Tier 3 is the other 5 regions.
 So 1 tier name holds different regions on HAProxies in different regions.
 `haproxy_regions` is `haproxy_regions_by_region[haproxy_region]`, or `default_regions` if that entry is missing.
 The template keeps only regions in `consul_wan_regions_oracle`.
@@ -245,7 +247,7 @@ request
   |
   +-- tiers on AND route_release = R:
   |      nbsrv(release-R-t1) > 0 --> tier 1: hash over home shards of R
-  |      nbsrv(release-R-t2) > 0 --> tier 2: hash over shards of R in the next 2 regions
+  |      nbsrv(release-R-t2) > 0 --> tier 2: hash over shards of R in the next 3 regions
   |      nbsrv(release-R-t3) > 0 --> tier 3: hash over shards of R in every other region
   |
   +-- tiers on AND route_release is release-<n> AND live release = L:
@@ -540,7 +542,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 #### 4. `ansible/roles/hcv-haproxy-configure/defaults/main.yml` (Modify)
 
 *   **Type / Scope**: Role defaults.
-*   **Proposed Changes**: Add `haproxy_tier_map_path: /etc/haproxy/maps/tiers.map` and `haproxy_tier_2_region_count: 2`.
+*   **Proposed Changes**: Add `haproxy_tier_map_path: /etc/haproxy/maps/tiers.map` and `haproxy_tier_2_region_count: 3`.
 *   **Why**: The template, the role tasks, and 1 playbook read the path. The template reads the count.
 
 #### 5. `ansible/roles/hcv-haproxy-configure/tasks/main.yml` (Modify)
