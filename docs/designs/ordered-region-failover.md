@@ -11,7 +11,7 @@
 The HAProxy config for signal shards fails a region over to 1 shard of the next region at a time. It does not use all of its shards.
 This design adds 3 HAProxy backends for each release, 1 for each step in the failover order. Each step is a tier.
 
-When every home-region shard of a release is unusable, new rooms spread over all shards of the next 2 regions.
+When every home-region shard of a release is unusable, new rooms spread over all shards of the next 3 regions.
 When those are also unusable, new rooms spread over all shards of every other region.
 The region order comes from `haproxy_regions_by_region` in `config/vars.yml`.
 Existing meetings stay on their shard, in every region.
@@ -40,7 +40,7 @@ The users are the people in meetings during a regional overload, and the on-call
 | Home region | The region of the HAProxy that receives the request. |
 | Release | A set of shards with the same `release_number` in Consul. The live release comes from the Consul key `releases/<env>/live` and the live map. |
 | Release backend | The existing backend `release-N`. It lists home-region shards of release N as active servers, and every other passing shard as `backup`. |
-| Tier | 1 step in the failover order for 1 release. Tier 1 is the home region. Tier 2 is the next 2 regions in `haproxy_regions_by_region`. Tier 3 is every other region. |
+| Tier | 1 step in the failover order for 1 release. Tier 1 is the home region. Tier 2 is the next 3 regions in `haproxy_regions_by_region`. Tier 3 is every other region. |
 | Tier backend | A new backend for 1 tier, for example `release-7068-t2`. It lists every passing shard of every release. Only the shards of its release in its regions have a weight above 0. |
 | Stick token | The `X-StickToken` header. HAProxy sets it to `X-Group` plus `X-Room`, the room name. HAProxy stores it in the shared `nodes` table and uses it to send the next request of a meeting to the same shard. A stick match needs `X-Room`. A stick store also needs `X-StickTokenFlag`, which HAProxy sets for non-web requests. Peers copy every write to every HAProxy. Tier backends copy these lines unchanged. |
 | Tenant pin | A map from tenant to release, in `tenant.map`. See README_HAPROXY.md, "tenant pinning". `?release=release-<n>` in the URL overrides the pin for 1 request. |
@@ -77,7 +77,7 @@ If the next region is also near its limit, the overflow moves on to the region a
 
 ## Goals
 
-1.  If no home-region shard of the live release is usable, HAProxy spreads new rooms over the usable shards of the next 2 regions.
+1.  If no home-region shard of the live release is usable, HAProxy spreads new rooms over the usable shards of the next 3 regions.
     In lab test 4, 1 HAProxy holds 1000 new rooms open. The busiest shard of the tier holds at most 1.5 times the mean.
     `hash-balance-factor 150` sets this bound.
 2.  HAProxy sends new rooms to tier k+1 only when tier k has `nbsrv` 0.
@@ -106,13 +106,18 @@ If the next region is also near its limit, the overflow moves on to the region a
 
 ## Open Questions
 
-*   **Unverified HAProxy behavior**: The design depends on 4 claims from the HAProxy 2.8 source. No lab test confirms them yet.
-    *   `nbsrv` returns 1 when no active server is usable but a backup is usable.
-    *   A weight-0 server that uses `track` follows the UP and DOWN state of an agent-checked server.
-    *   A stick match reaches an UP server at weight 0.
-    *   An agent `down` reply uses the `fall` counter.
+*   **HAProxy behavior, checked**: The design depends on 4 claims from the HAProxy 2.8 source. A lab on HAProxy 2.8.33 checked them on 2026-12-11.
+    *   `nbsrv` returns 1 when no active server is usable but a backup is usable. Confirmed.
+    *   A weight-0 server that uses `track` follows the UP and DOWN state of an agent-checked server. Confirmed.
+    *   A stick match reaches an UP server at weight 0. Confirmed.
+    *   An agent `down` reply uses the `fall` counter. False. The agent check has its own counters, fixed at `fall 1` and `rise 1`.
+        1 `down` reply marks the server DOWN, and 1 `up` reply marks it UP. The `fall` and `rise` keywords set only the health check counters.
+        Every server line has `no-check`, so `haproxy_backend_fall_count` and `haproxy_backend_rise_count` have no effect today.
+        The design still holds: `release-N` and the tier backends change a shard's state after the same count, 1 reply.
 *   **Server-state file**: A lab test must show that agent drain and weight survive a reload with `load-server-state-from-file`. This test is the gate of Phase 1.
-*   **Width of tier 2**: The next 2 or the next 3 regions. `haproxy_tier_2_region_count` sets it, and the default is 2.
+*   **Width of tier 2**: Resolved: the next 3 regions. `haproxy_tier_2_region_count` sets it, and the default is 3.
+    The cost is the same for 2 and 3, because each tier backend lists every passing shard.
+    With 2, the tier 2 of us-ashburn-1 and us-phoenix-1 includes ca-toronto-1, which has no shards. Their tier 2 then held only 2 live-release shards.
 *   **Metric cardinality**: telegraf and the Prometheus exporter on port 8405 collect metrics for every server line.
     Tier backends multiply the server lines by about 4: 3 tier backends plus `release-N`. The lab must count the series before production.
 *   **Failover budget**: The concept asks for a budget of tier failovers per region per hour, but gives no number. A recording rule waits for this number.
@@ -121,9 +126,9 @@ If the next region is also near its limit, the overflow moves on to the region a
 
 ### CUJ 1: Home region fails over to the next region
 
-*   **Given**: The tier switch is on. Both live-release shards in ap-mumbai-1 are drained or DOWN. eu-frankfurt-1 has 3 usable live-release shards, and uk-london-1 has 2.
+*   **Given**: The tier switch is on. Both live-release shards in ap-mumbai-1 are drained or DOWN. eu-frankfurt-1 has 3 usable live-release shards, uk-london-1 has 2, and ap-tokyo-1 has 1.
 *   **When**: A user in India opens a new room. The request reaches the ap-mumbai-1 HAProxy.
-*   **Then**: HAProxy uses `release-7068-t2`, which holds eu-frankfurt-1 and uk-london-1. The room hashes to 1 of the 5 shards. Other new rooms spread over all 5.
+*   **Then**: HAProxy uses `release-7068-t2`, which holds eu-frankfurt-1, uk-london-1, and ap-tokyo-1. The room hashes to 1 of the 6 shards. Other new rooms spread over all 6.
 
 ### CUJ 2: An existing meeting stays on a drained shard
 
@@ -168,10 +173,10 @@ consul-template writes 3 tier backends for each release R. The name is `release-
 Jinja splits this HAProxy's region order, `ns.haproxy_datacenters`, into the 3 tiers:
 
 *   Tier 1 is the first region, the home region.
-*   Tier 2 is the next `haproxy_tier_2_region_count` regions, 2 by default.
+*   Tier 2 is the next `haproxy_tier_2_region_count` regions, 3 by default.
 *   Tier 3 is every other region. If no region is left, the template writes no tier 3.
 
-For ap-mumbai-1, tier 2 is eu-frankfurt-1 and uk-london-1. Tier 3 is the other 6 regions.
+For ap-mumbai-1, tier 2 is eu-frankfurt-1, uk-london-1, and ap-tokyo-1. Tier 3 is the other 5 regions.
 So 1 tier name holds different regions on HAProxies in different regions.
 `haproxy_regions` is `haproxy_regions_by_region[haproxy_region]`, or `default_regions` if that entry is missing.
 The template keeps only regions in `consul_wan_regions_oracle`.
@@ -180,7 +185,8 @@ The template keeps only regions in `consul_wan_regions_oracle`.
 Each tier backend copies the `default-server`, balance, and stick lines of `release-N`.
 The `default-server` line sets `inter`, `fall`, and `rise` from the role defaults.
 The other lines are `balance hdr(X-StickToken)`, `hash-type consistent`, `hash-balance-factor 150`, and `stick match` and `stick store-request` on the `nodes` table.
-The same `fall` and `rise` values make both backends change a shard's state after the same number of checks.
+The agent check uses fixed counters of 1, so both backends change a shard's state after 1 agent reply.
+The `fall` and `rise` values have no effect on an agent check. The tier backends copy them only to keep the line the same as in `release-N`.
 The `nodes` table uses `srvkey addr`, so a stick match finds a server by address and port in any backend.
 
 Each tier backend lists every Consul-passing shard of every release, in 2 kinds of server lines:
@@ -241,7 +247,7 @@ request
   |
   +-- tiers on AND route_release = R:
   |      nbsrv(release-R-t1) > 0 --> tier 1: hash over home shards of R
-  |      nbsrv(release-R-t2) > 0 --> tier 2: hash over shards of R in the next 2 regions
+  |      nbsrv(release-R-t2) > 0 --> tier 2: hash over shards of R in the next 3 regions
   |      nbsrv(release-R-t3) > 0 --> tier 3: hash over shards of R in every other region
   |
   +-- tiers on AND route_release is release-<n> AND live release = L:
@@ -321,6 +327,7 @@ On a `no-check` server, such as a shard backend, a manual state now stays until 
 
 *   **Return wave**: When 1 drained home shard returns, `nbsrv` of tier 1 becomes 1. Every new room of the region then goes to it.
     Today the same shard gets the same wave. On 2026-11-04, s27 changed state 4 times in 6 minutes.
+    A drain ends after 1 `ready` reply. A DOWN ends after 1 `up` reply, because the agent check has `rise 1`. HAProxy has no setting to change this count.
     Exit hysteresis in signal-sidecar is the fix, and it is not part of this design.
     Accepted: today has the same wave, and the CPU drain design owns the hysteresis fix.
 *   **Split rooms**: Each HAProxy reads agent state on its own 10-second timer.
@@ -449,8 +456,8 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 |---|---|---|---|
 | 1 | State file: items 1 and 2 | infra-configuration | Before merge: lab test 8 passes. Before the prod-8x8 release: on stage-8x8, a reload keeps drained servers drained. Before Phase 3: 7 days in prod-8x8 with no `HAProxy_Reconfig_Failed`, and no `HAProxy_Redispatch_Rate_High` within 10 minutes after a reload. |
 | 2 | Lab tests 1-7, 9-12, and 14-17, and the cost render, on the Phase 3 branch | Local lab (scratch directory) | Every test passes, and the cost limits in Performance hold. If one of the 4 claims in Open Questions fails, stop and revise this design. |
-| 3 | Tier backends, rules, and switch: items 3-9 | infra-configuration | Before the prod-8x8 release: the render check on stage-8x8 passes. |
-| 4 | Alerts: item 10 | infra-provisioning | `promtool check rules` passes, and both rules appear in `/api/v1/rules` on stage-8x8. |
+| 3 | Tier backends, rules, and switch: items 3-8 | infra-configuration | Before the prod-8x8 release: the render check on stage-8x8 passes. |
+| 4 | Alerts: item 9 | infra-provisioning | `promtool check rules` passes, and both rules appear in `/api/v1/rules` on stage-8x8. |
 | 5 | Switch on, region by region | Consul KV | The production checks pass for each region. |
 
 ### Phase 1: agent state across reloads
@@ -526,7 +533,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
         For j != k, a Jinja `{% if %}` writes every shard of the region as a fallback line.
         For j == k, a consul-template `{{ if ne $shard.ServiceMeta.release_number $release_number }}` writes only shards of other releases.
         Copy the `default-server` line from `release-N` (line 347) exactly.
-        Without `fall` and `rise`, HAProxy uses its own defaults, 3 and 2, not the role values 2 and 3 (`defaults/main.yml` lines 6 and 9).
+        The `fall` and `rise` values do not change the agent check, which has fixed counters of 1. The copy keeps the 2 lines the same.
         The weight-0 lines get no `check` and no `agent-check`, because a tracking server must not have its own check.
         `option httpchk` and the `http-check` lines are left out. Every server line has `no-check`, so they have no effect in `release-N` either.
         The shard data comes from `service "signal@<dc>"` without `|any`, as in `release-N`.
@@ -535,8 +542,8 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 #### 4. `ansible/roles/hcv-haproxy-configure/defaults/main.yml` (Modify)
 
 *   **Type / Scope**: Role defaults.
-*   **Proposed Changes**: Add `haproxy_tier_map_path: /etc/haproxy/maps/tiers.map` and `haproxy_tier_2_region_count: 2`.
-*   **Why**: The template, the role tasks, and 2 playbooks read the path. The template reads the count.
+*   **Proposed Changes**: Add `haproxy_tier_map_path: /etc/haproxy/maps/tiers.map` and `haproxy_tier_2_region_count: 3`.
+*   **Why**: The template, the role tasks, and 1 playbook read the path. The template reads the count.
 
 #### 5. `ansible/roles/hcv-haproxy-configure/tasks/main.yml` (Modify)
 
@@ -585,15 +592,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 *   **Why**: `live.map` and `tenant.map` use the same consul-template mechanism. `update-haproxy-map.sh` loads the map through the admin socket with no reload.
     consul-template also renders the map on a new HAProxy, so a recycle keeps the value of the key.
 
-#### 8. `ansible/jvb-colibri-proxy-nginx.yml` (Modify)
-
-*   **Type / Scope**: Playbook that rewrites the consul-template config on an HAProxy for the colibri proxy.
-*   **Proposed Changes**: Add the same `tiers.map.template` entry as item 7 to `consul_template_templates`, after the `tenant.map.template` entry.
-    Add the same `src` line to its template file list.
-*   **Why**: This playbook sets its own full template list, and the consul-template role writes the whole config from it.
-    Without the entry, consul-template on that HAProxy stops watching `haproxy/<env>/tiers`, and the off switch does nothing there.
-
-#### 9. `README_HAPROXY.md` (Modify)
+#### 8. `README_HAPROXY.md` (Modify)
 
 *   **Type / Scope**: Documentation.
 *   **Proposed Changes**:
@@ -610,7 +609,7 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 
 ### Phase 4: alerts
 
-#### 10. `nomad/prometheus.hcl` in infra-provisioning (Modify, separate pull request)
+#### 9. `nomad/prometheus.hcl` in infra-provisioning (Modify, separate pull request)
 
 *   **Type / Scope**: Prometheus alert rules, in a different repository.
 *   **Proposed Changes**: Add these 2 rules to the `core_service_alerts` group:
@@ -674,8 +673,8 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
 ### Verification Plan
 
 *   **Static Analysis & Linting**:
-    *   `ansible-lint ansible/configure-haproxy-local.yml ansible/jvb-colibri-proxy-nginx.yml ansible/roles/hcv-haproxy-configure`.
-    *   `ansible-playbook --syntax-check --vault-password-file .vault-password.txt ansible/configure-haproxy-local.yml ansible/jvb-colibri-proxy-nginx.yml`.
+    *   `ansible-lint ansible/configure-haproxy-local.yml ansible/roles/hcv-haproxy-configure`.
+    *   `ansible-playbook --syntax-check --vault-password-file .vault-password.txt ansible/configure-haproxy-local.yml`.
     *   `promtool check rules` on the 2 Phase 4 rules, copied into a plain rules file with `${var.dc}` replaced by `lab`.
 *   **Render check on stage-8x8** (after the Phase 3 stage release, with no Consul key `haproxy/stage-8x8/tiers`):
     *   `haproxy -c -f /etc/haproxy/haproxy.cfg` passes.
@@ -698,13 +697,17 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
     *   **Load:** `curl -X POST "https://<haproxy>/http-bind?room=<name>"` for each new room. The `/http-bind` path makes HAProxy set `X-StickTokenFlag`, so HAProxy stores the stick entry. Count rooms per shard from the stub replies.
     *   **Split rooms:** Send the first request of each room to both HAProxies at the same time. A room is split if the 2 replies name different shards.
         Do not compare `show table nodes`, because peers make the 2 tables converge.
+        Give each room a new name. A name from an earlier run matches its old stick entry.
+        Send the rooms at a fixed rate. A request takes about 2 ms, so an unpaced run ends in 1 drain state.
+    *   **Agent lag:** The stub agent reads `$SOCAT_PEERADDR` and answers the second HAProxy from a second file.
+        A test writes that file a fixed time after the first file. This sets how long the 2 HAProxies see different states.
     *   **Alert tests:** Write a `promtool test rules` file with `input_series` for each alert case, against the plain rules file from the static checks.
 *   **Lab tests.** Test 8 is the gate of Phase 1, and it runs on the current template plus item 1. The other tests are the Phase 2 gate:
     1.  Record `nbsrv` and `haproxy_backend_active_servers` for each state. The expected `nbsrv` values are: `up ready` 1, `up drain` 0, `up ready 0%` 0, `down` 0, a stopped agent after a drain 0, and 0 usable active servers with 1 usable backup 1.
         Confirm that the 2 values are equal when a backend has no backups.
     2.  Confirm that `haproxy -c` accepts a `track` to an agent-only server in a backend that comes later in the file.
     3.  Confirm that a weight-0 `track` server goes DOWN and UP with its agent-checked server.
-        Count the agent `down` replies that mark a server DOWN in `release-N` and in a tier backend. The 2 counts are equal.
+        Count the agent `down` replies that mark a server DOWN in `release-N` and in a tier backend. The 2 counts are equal, and each is 1.
     4.  Send 1000 new stick tokens. They stay in the home region. With the home region drained, they spread over regions 2 and 3. The busiest shard gets at most 1.5 times the mean. With tier 2 also drained, they move to region 4.
     5.  A live room stays on a drained home shard through both HAProxies. A room created during failover stays on its tier-2 shard after the home region recovers. Test with and without `X-Room`.
     6.  Repeat test 4 with a tenant pin and with `?release=release-<n>`. Pinned rooms use the tiers of the pinned release.
@@ -713,8 +716,15 @@ A phase merges, and stage-8x8 gets a release. The stage check passes before the 
         Start HAProxy with an empty state file. HAProxy starts. Start HAProxy with no state file. HAProxy starts.
         Restore a drained server from the state file while its agent replies `up ready`. The server is ready again within 1 agent interval.
         Run every part of test 8 with the global `chroot /var/lib/haproxy`, as in production.
-    9.  Run 2 HAProxies with agent timers out of phase. Count split rooms during drain changes, first with the switch off and then on.
-        The split count with the switch on is not higher than with it off.
+    9.  Split rooms, in 2 parts. Part a shows that the tier change adds no split. Part b shows that agent lag splits as many rooms as before.
+        A count from free-running agent timers does not work as a test. With a 2-second agent interval, it changed from 0% to 45% between runs.
+        *   9a: Give both HAProxies the same agent replies. Hold 3 states: home usable, 1 of 2 home shards drained, and home drained.
+            In each state, send 300 new rooms with the switch off and 300 with it on. No room is split.
+        *   9b: Set the agent interval to 100 ms. The second HAProxy sees each agent change exactly 1.0 second after the first.
+            Change the home shards between drain and ready at random gaps of 2.5 to 3.5 seconds.
+            Send 20 new rooms per second for 30 seconds. Do 3 runs with the switch off and 3 with it on, in turns.
+            The mean split rate with the switch on is at most 2 points above the mean with it off.
+            The mean with the switch off is within 5 points of 25%, the share of time in which the 2 HAProxies disagree. If not, the lab setup is wrong.
     10. Drain every shard. HAProxy returns 503, and the `HAProxy_No_Usable_Shards` promtool case fires.
     11. Set the Consul key to `on`, then to `off`. Routing changes with no reload.
         Set the key to `On` and then to `true`. The map holds `tiers off` both times.
