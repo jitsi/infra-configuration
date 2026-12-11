@@ -10,9 +10,10 @@ Environment="CONFIG=/etc/haproxy/haproxy.cfg" "PIDFILE=/run/haproxy.pid"
 EnvironmentFile=-/etc/default/haproxy
 ExecStartPre=/usr/sbin/haproxy -f $CONFIG -c -q $EXTRAOPTS
 ExecStart=/usr/sbin/haproxy -Ws -f $CONFIG -p $PIDFILE $EXTRAOPTS
-ExecReload=/bin/bash -c 'echo show servers state|socat {{ haproxy_stats_socket }} stdio > {{ haproxy_state_file }}'
+ExecReload=/bin/bash -c 'echo show servers state | socat -t 5 {{ haproxy_stats_socket }} stdio > {{ haproxy_state_file }}.tmp && head -n1 {{ haproxy_state_file }}.tmp | grep -qx 1 && tail -n1 {{ haproxy_state_file }}.tmp | grep -qx "" && mv {{ haproxy_state_file }}.tmp {{ haproxy_state_file }} || { rm -f {{ haproxy_state_file }} {{ haproxy_state_file }}.tmp; echo "server state save failed, continuing with no saved states" >&2; }'
 ExecReload=/bin/kill -USR2 $MAINPID
-ExecStop=/bin/bash -c 'echo show servers state|socat {{ haproxy_stats_socket }} stdio > {{ haproxy_state_file }}'
+ExecStop=/bin/bash -c 'echo show servers state | socat -t 5 {{ haproxy_stats_socket }} stdio > {{ haproxy_state_file }}.tmp && head -n1 {{ haproxy_state_file }}.tmp | grep -qx 1 && tail -n1 {{ haproxy_state_file }}.tmp | grep -qx "" && mv {{ haproxy_state_file }}.tmp {{ haproxy_state_file }} || { rm -f {{ haproxy_state_file }} {{ haproxy_state_file }}.tmp; echo "server state save failed, continuing with no saved states" >&2; }'
+ExecStopPost=/bin/sh -c '[ "$$SERVICE_RESULT" = success ] || rm -f {{ haproxy_state_file }}'
 
 KillMode=mixed
 Restart=always
