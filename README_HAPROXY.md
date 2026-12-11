@@ -8,8 +8,9 @@ of haproxies per envrionment with usually two deployed in an instance pool per
 region.
 
 HAProxy stick tables are used to map conference names to shards. These are
-synchronized across the global mesh. `monitor haproxy` jobs runs on jenkins to
-check for split brains and patch them across the fleet as needed
+synchronized across the global mesh. Baron finds split brains and alerts on
+them. The `monitor haproxy` job is deprecated: it does not run, and nothing
+replaces its patch step.
 
 HAProxies rely on consul service discovery to find shards and identify them as
 backends.
@@ -57,8 +58,7 @@ Most HAProxy configuration is in the `hcv-haproxy-configure` role.
 * Is the haproxy version what you expect?
     * `haproxy -v`
 * Do the ASGs or Instance Pool dashboards show the proper number of instances?
-* Have recent `monitor haproxy` job runs resulted in any split brains?
-    * check [Split Brain alarms in Cloudwatch](https://us-west-2.console.aws.amazon.com/cloudwatch/home?region=us-west-2#alarmsV2:?~(search~'Split))
+* Does Baron report any split brains? The `monitor haproxy` job is deprecated.
 * Do all of the haproxies show each other as peers and have the stick table?
     * `ssh-jitsi [haproxy]`
     * `echo "show peers" | sudo -u haproxy socat stdio /var/run/haproxy/admin.sock | grep addr | grep haproxy`
@@ -83,6 +83,52 @@ This map is maintained by the `tenant-pin` service, which uses the
 `haproxy_tenant_sync.py` script to scrape tenant pins from the consul key-value
 store. If there is a problem with this service, tenant pinning may get out of
 date.
+
+### region failover tiers
+
+Each release R has up to 3 tier backends: `release-R-t1`, `release-R-t2` and
+`release-R-t3`. Tier 1 is the home region of the HAProxy. Tier 2 is the next
+`haproxy_tier_2_region_count` regions, 2 by default. Tier 3 is every other
+region. HAProxy writes no tier 3 when no region is left for it.
+
+The region order comes from `haproxy_regions_by_region` for the HAProxy region.
+The template keeps only the regions in `consul_wan_regions_oracle`. So the
+regions of 1 tier name are different on HAProxies in different regions.
+
+In tier k, the shards of release R in the tier-k regions have weight 256 and an
+agent check. Every other passing shard has weight 0 and tracks its agent-checked
+line. A weight-0 shard takes no new rooms, but a stick match still reaches it.
+So an existing meeting stays on its shard, also across regions and releases.
+
+When the switch is on, a new room uses the first tier of its release with a
+usable shard. The release is the tenant pin if `release-<pin>` has a usable
+server, else the live release. If no tier of a pinned release has a usable
+shard, the room uses the tiers of the live release. If no tier has a usable
+shard, the room uses the pin rule and the live rule, as before.
+
+The Consul key `haproxy/<env>/tiers` is the switch. Each region has its own
+Consul KV, so each region has its own switch. Only the exact value `on` turns
+the tiers on. A missing key or any other value gives `tiers off`.
+
+* Turn the tiers on in 1 region:
+    * `consul kv put -datacenter=<env>-<region> haproxy/<env>/tiers on`
+* Turn the tiers off in 1 region:
+    * `consul kv put -datacenter=<env>-<region> haproxy/<env>/tiers off`
+* To change every region, run the command once for each region.
+* Test 1 HAProxy without Consul. The value lasts until the next reload or the next render of the map:
+    * `echo "set map /etc/haproxy/maps/tiers.map tiers on" | sudo -u haproxy socat stdio /var/run/haproxy/admin.sock`
+
+consul-template writes `/etc/haproxy/maps/tiers.map`, and `update-haproxy-map.sh`
+loads it with no reload.
+
+Sessions per tier backend show where new rooms go:
+`sum by (host, proxy) (rate(haproxy_backend_sessions_total{proxy=~"release-[0-9]+-t[123]"}[5m]))`.
+Sessions in a `-t2` or `-t3` backend mean that the region failed over.
+
+When the switch is on, normal traffic goes through `release-R-t1`. The
+`release-N` backends then carry only fallback traffic. A query on 1 exact
+`release-N` backend goes quiet. A query on `proxy=~"release-.*"` already
+includes the tier backends.
 
 ### tenant connection rate limit
 
