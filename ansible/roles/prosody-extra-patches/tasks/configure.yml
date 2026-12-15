@@ -1,0 +1,17 @@
+---
+# Hook for the configure phase of Prosody. This file has no tasks in this repository.
+# See README.md of this role.
+#
+# The prosody role (tasks/main.yml) and update-standalone-stage.yml include this file before the Prosody config
+# templates are rendered. A repository that is copied over this one can replace this file to change the Prosody config
+# templates (roles/prosody/templates/*.j2) before they are rendered.
+#
+# The templates are on the machine that runs Ansible, not on the target host. A task that changes them needs
+# delegate_to: localhost (and become: false).
+#
+# This file also runs inside update-standalone.yml (tasks/update-standalone-stage.yml), while the services keep running:
+# - Do not restart a service from here.
+# - A handler that a task notifies must also exist in ansible/update-standalone.yml. "Reload prosody" exists in the
+#   prosody role and in that playbook. In the update it does nothing: update-standalone-restart.yml restarts Prosody
+#   when a file that it runs from is newer than its start.
+[]
