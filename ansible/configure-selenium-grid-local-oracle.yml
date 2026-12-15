@@ -85,12 +85,42 @@
         cloud_availability_domain: "{{ instance_result.json.ociAdName }}"
         cloud_fault_domain: "{{ instance_result.json.faultDomain }}"
       tags: setup
+    # Security updates go in now, because an upgrade on a running node breaks the tests. Kernel
+    # packages are left out: they need a reboot to take effect.
+    - name: Limit the upgrade to security updates
+      ansible.builtin.copy:
+        dest: /etc/apt/selenium-grid-security.pref
+        mode: 0644
+        content: |
+          Package: *
+          Pin: release a={{ ansible_distribution_release }}-security
+          Pin-Priority: 500
+
+          Package: *
+          Pin: release a=now
+          Pin-Priority: 100
+
+          Package: *
+          Pin: release a=*
+          Pin-Priority: 50
+
+          Package: linux-*
+          Pin: release a=*
+          Pin-Priority: -1
+    # The time limit is only on the download, because stopping dpkg can leave packages broken.
+    - name: Install security updates # noqa no-changed-when command-instead-of-module
+      ansible.builtin.shell: |
+        upgrade="apt-get -y -o Dir::Etc::Preferences=/etc/apt/selenium-grid-security.pref
+          -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade"
+        timeout 300 $upgrade --download-only && $upgrade
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      ignore_errors: true
   roles:
     - { role: "sshusers", tags: "ssh" }
     - { role: "iptables-serf", tags: "iptables-serf", when: selenium_grid_enable_nomad == "true" }
     - { role: "iptables-nomad", tags: "iptables-nomad", when: selenium_grid_enable_nomad == "true" }
     - { role: "iptables-selenium-grid", tags: "iptables"}
-    - { role: "unattended-upgrades", tags: "unattended-upgrades"}
     - { role: "ntp", tags: "ntp"}
     - { role: "logrotate", tags: "logrotate"}
     - { role: "journald", tags: "journald"}
@@ -133,12 +163,10 @@
         state: started
         enabled: true
       when: selenium_grid_enable_nomad == "true"
-    # unattended-upgrades runs needrestart after every package it installs, and needrestart
-    # restarts nomad each time: processes of the previous nomad agent stay in its cgroup, so it
-    # is always flagged again. A new node does its first upgrade two hours after boot, ~80
-    # packages in ~20 minutes, and restarting the agent that often can restart the grid-node
-    # task and end the browser session of a running test. Nomad then picks up the new
-    # libraries at the next boot, which the grid scaling makes frequent.
+    # needrestart runs after every apt install and restarts nomad each time: processes of the
+    # previous nomad agent stay in its cgroup, so it is always flagged again. Restarting the
+    # agent can restart the grid-node task and end the browser session of a running test.
+    # Nothing upgrades packages on a running node on its own, so this covers manual installs.
     - name: Keep needrestart from restarting nomad
       ansible.builtin.copy:
         dest: /etc/needrestart/conf.d/90-nomad.conf
