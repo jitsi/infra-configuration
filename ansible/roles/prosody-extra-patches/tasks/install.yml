@@ -5,4 +5,12 @@
 # The prosody role (tasks/main.yml) and update-standalone-stage.yml include this file after the Prosody package is
 # installed and tasks/patches.yml of the prosody role has run. A repository that is copied over this one can replace
 # this file to apply extra changes to the installed Prosody files.
+#
+# This file also runs inside update-standalone.yml (tasks/update-standalone-stage.yml), while the services keep running:
+# - Do not restart a service from here.
+# - A handler that a task notifies must also exist in ansible/update-standalone.yml. "Reload prosody" exists in the
+#   prosody role and in that playbook. In the update it does nothing: update-standalone-restart.yml restarts Prosody
+#   when a file that it runs from is newer than its start.
+# - After a task that changes an installed Prosody file, notify "Reload prosody" (it restarts Prosody in the other
+#   flows), or the change is on disk but not loaded until the next restart.
 []
