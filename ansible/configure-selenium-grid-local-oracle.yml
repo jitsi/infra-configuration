@@ -90,7 +90,11 @@
     - { role: "iptables-serf", tags: "iptables-serf", when: selenium_grid_enable_nomad == "true" }
     - { role: "iptables-nomad", tags: "iptables-nomad", when: selenium_grid_enable_nomad == "true" }
     - { role: "iptables-selenium-grid", tags: "iptables"}
-    - { role: "unattended-upgrades", tags: "unattended-upgrades"}
+    # No unattended-upgrades role here. It queues an upgrade two hours after boot, in the middle
+    # of test runs, and needrestart then restarts systemd-networkd several times. Each restart
+    # breaks the idle connections of the browser container until the browser sends something, so
+    # tests miss XMPP messages and time out. The base image masks the apt-daily units, so OS
+    # updates reach the grid nodes only with a new base image.
     - { role: "ntp", tags: "ntp"}
     - { role: "logrotate", tags: "logrotate"}
     - { role: "journald", tags: "journald"}
@@ -133,12 +137,10 @@
         state: started
         enabled: true
       when: selenium_grid_enable_nomad == "true"
-    # unattended-upgrades runs needrestart after every package it installs, and needrestart
-    # restarts nomad each time: processes of the previous nomad agent stay in its cgroup, so it
-    # is always flagged again. A new node does its first upgrade two hours after boot, ~80
-    # packages in ~20 minutes, and restarting the agent that often can restart the grid-node
-    # task and end the browser session of a running test. Nomad then picks up the new
-    # libraries at the next boot, which the grid scaling makes frequent.
+    # needrestart runs after every apt install and restarts nomad each time: processes of the
+    # previous nomad agent stay in its cgroup, so it is always flagged again. Restarting the
+    # agent can restart the grid-node task and end the browser session of a running test.
+    # Nothing upgrades packages on a running node on its own, so this covers manual installs.
     - name: Keep needrestart from restarting nomad
       ansible.builtin.copy:
         dest: /etc/needrestart/conf.d/90-nomad.conf
