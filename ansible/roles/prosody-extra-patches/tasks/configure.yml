@@ -1,0 +1,8 @@
+---
+# Hook for the configure phase of Prosody. This file has no tasks in this repository.
+# See README.md of this role.
+#
+# The prosody role (tasks/main.yml) and update-standalone-stage.yml include this file before the Prosody config
+# templates are rendered. A repository that is copied over this one can replace this file to change the files that
+# the templates read.
+[]

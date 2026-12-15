@@ -1,0 +1,8 @@
+---
+# Hook for the install phase of Prosody. This file has no tasks in this repository.
+# See README.md of this role.
+#
+# The prosody role (tasks/main.yml) and update-standalone-stage.yml include this file after the Prosody package is
+# installed and tasks/patches.yml of the prosody role has run. A repository that is copied over this one can replace
+# this file to apply extra changes to the installed Prosody files.
+[]

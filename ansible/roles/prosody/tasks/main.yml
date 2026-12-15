@@ -3,6 +3,18 @@
   ansible.builtin.include_tasks: install.yml
   when: prosody_install_flag
 
+- name: Include extra patches install tasks
+  ansible.builtin.include_role:
+    name: prosody-extra-patches
+    tasks_from: install.yml
+  when: prosody_install_flag
+
+- name: Include extra patches configure tasks
+  ansible.builtin.include_role:
+    name: prosody-extra-patches
+    tasks_from: configure.yml
+  when: prosody_configure_flag
+
 - name: Include configure tasks
   ansible.builtin.include_tasks: configure.yml
   when: prosody_configure_flag

@@ -72,6 +72,12 @@
     - name: Include prosody patches tasks
       ansible.builtin.include_tasks: roles/prosody/tasks/patches.yml
 
+    # changes that a deployment adds on its own (roles/prosody-extra-patches, empty in this repository)
+    - name: Include extra patches install tasks
+      ansible.builtin.include_role:
+        name: prosody-extra-patches
+        tasks_from: install.yml
+
     # after the prosody install: its postinst resets /etc/prosody/certs to 0640, and
     # flipping the keys back to 0644 on the next run would look like a reason to
     # restart prosody
@@ -171,6 +177,11 @@
       when: jvb_configure_from_template_flag
 
     # now reconfigure prosody
+    - name: Include extra patches configure tasks
+      ansible.builtin.include_role:
+        name: prosody-extra-patches
+        tasks_from: configure.yml
+
     - name: Check whether module muc_meeting_id exists
       ansible.builtin.stat:
         path: "{{ prosody_plugins_path }}/mod_muc_meeting_id.lua"
