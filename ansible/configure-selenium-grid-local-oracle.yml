@@ -85,6 +85,37 @@
         cloud_availability_domain: "{{ instance_result.json.ociAdName }}"
         cloud_fault_domain: "{{ instance_result.json.faultDomain }}"
       tags: setup
+    # Security updates go in now, because an upgrade on a running node breaks the tests. Kernel
+    # packages are left out: they need a reboot to take effect.
+    - name: Limit the upgrade to security updates
+      ansible.builtin.copy:
+        dest: /etc/apt/selenium-grid-security.pref
+        mode: 0644
+        content: |
+          Package: *
+          Pin: release a={{ ansible_distribution_release }}-security
+          Pin-Priority: 500
+
+          Package: *
+          Pin: release a=now
+          Pin-Priority: 100
+
+          Package: *
+          Pin: release a=*
+          Pin-Priority: 50
+
+          Package: linux-*
+          Pin: release a=*
+          Pin-Priority: -1
+    # The time limit is only on the download, because stopping dpkg can leave packages broken.
+    - name: Install security updates # noqa no-changed-when command-instead-of-module
+      ansible.builtin.shell: |
+        upgrade="apt-get -y -o Dir::Etc::Preferences=/etc/apt/selenium-grid-security.pref
+          -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade"
+        timeout 300 $upgrade --download-only && $upgrade
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      ignore_errors: true
   roles:
     - { role: "sshusers", tags: "ssh" }
     - { role: "iptables-serf", tags: "iptables-serf", when: selenium_grid_enable_nomad == "true" }
