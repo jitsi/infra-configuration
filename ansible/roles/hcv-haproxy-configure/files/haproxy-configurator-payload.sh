@@ -29,7 +29,7 @@ function worker_pid() {
 # worker, so a new worker pid is the only sign that the new config is live
 function wait_for_new_worker() {
   local new_pid
-  for _ in {1..10}; do
+  for _ in {1..30}; do
     new_pid=$(worker_pid)
     if [ -n "$new_pid" ] && [ "$new_pid" != "$1" ]; then
       return 0
@@ -57,9 +57,6 @@ fi
 # keep the live config, to restore it if haproxy does not load the new one
 cp /etc/haproxy/haproxy.cfg /etc/haproxy/haproxy.cfg.last-good
 
-# copy the validated config to the real config
-cp $DRAFT_CONFIG_VALIDATED /etc/haproxy/haproxy.cfg
-
 log_msg "draining from load balancer"
 /usr/local/bin/oci-lb-backend-drain.sh $TEMPLATE_LOGFILE
 if [ $? -gt 0 ]; then
@@ -70,23 +67,32 @@ fi
 if [[ "$FINAL_EXIT" -eq 0 ]]; then
     log_msg "reloading haproxy"
 
-    # make sure the most recent validated config is being used
-    cp $DRAFT_CONFIG_VALIDATED /etc/haproxy/haproxy.cfg
-
+    # without the old pid, any pid would count as new and a failed load would look live
     OLD_WORKER_PID=$(worker_pid)
-    service haproxy reload
-    if [[ $? -gt 0 ]]; then
-        log_msg "haproxy failed to reload"
-        echo -n "jitsi.config.haproxy.reconfig:0|c" | nc -4u -w1 localhost 8125
-        FINAL_EXIT=1
-    elif ! wait_for_new_worker "$OLD_WORKER_PID"; then
-        # restored, the files differ again, so the next consul change retries instead of skipping
-        log_msg "haproxy did not load the new config, see journalctl -u haproxy; restoring the previous config"
-        cp /etc/haproxy/haproxy.cfg.last-good /etc/haproxy/haproxy.cfg
+    if [ -z "$OLD_WORKER_PID" ]; then
+        log_msg "could not read the haproxy worker pid, so a reload cannot be checked; not reloading"
         echo -n "jitsi.config.haproxy.reconfig:0|c" | nc -4u -w1 localhost 8125
         FINAL_EXIT=1
     else
-        echo -n "jitsi.config.haproxy.reconfig:1|c" | nc -4u -w1 localhost 8125
+        cp $DRAFT_CONFIG_VALIDATED /etc/haproxy/haproxy.cfg
+
+        service haproxy reload
+        if [[ $? -gt 0 ]]; then
+            log_msg "haproxy failed to reload; restoring the previous config"
+            FINAL_EXIT=1
+        elif ! wait_for_new_worker "$OLD_WORKER_PID"; then
+            log_msg "haproxy did not load the new config, see journalctl -u haproxy; restoring the previous config"
+            FINAL_EXIT=1
+        else
+            NEW_CONFIG_LIVE=1
+            echo -n "jitsi.config.haproxy.reconfig:1|c" | nc -4u -w1 localhost 8125
+        fi
+
+        if [ -z "$NEW_CONFIG_LIVE" ]; then
+            # restored, the files differ again, so the next consul change retries instead of skipping
+            cp /etc/haproxy/haproxy.cfg.last-good /etc/haproxy/haproxy.cfg
+            echo -n "jitsi.config.haproxy.reconfig:0|c" | nc -4u -w1 localhost 8125
+        fi
     fi
 fi
 
@@ -98,8 +104,9 @@ if [[ $? -gt 0 ]] && [[ "$FINAL_EXIT" -eq 0 ]]; then
     FINAL_EXIT=1
 fi
 
-# after a failure, a consul-template reload would retry at once, draining the load balancer each time
-if [[ "$FINAL_EXIT" -eq 0 ]]; then
+# if the new config is not live, /etc and the draft differ, and a consul-template reload would
+# retry at once, draining the load balancer each time
+if [ -n "$NEW_CONFIG_LIVE" ]; then
     # log that a reconfigure happened
     log_msg "reloaded haproxy with new config"
 
