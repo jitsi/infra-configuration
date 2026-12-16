@@ -481,12 +481,12 @@ transforms:
             .level = "info"
         }
   # log_to_metric drops a line without the field as an unintentional discard,
-  # which the vector discarded alert counts, so drop unparsed lines here first
+  # which Vector_Events_Discarded counts, so drop unparsed lines here first
   xmpp_connect_limit_parsed:
     type: "filter"
     inputs: ["xmpp_connect_limit_to_structure"]
     condition: 'exists(.limit_req_status)'
-  # one counter per line of the nginx xmpp-connect limit log, so a shard that
+  # counts each line of the nginx xmpp-connect limit log, so a shard that
   # rejects connects shows in prometheus, not only in Loki. No tenant tag: the
   # client chooses the tenant, so it would give unbounded cardinality.
   xmpp_connect_limit_metrics:
