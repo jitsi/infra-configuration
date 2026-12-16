@@ -123,7 +123,7 @@ sinks:
   # and is not a delivery sink, so it deliberately has no buffer.
   prometheus_exporter:
     type: "prometheus_exporter"
-    inputs: ["internal_metrics", "jicofo_log_levels"]
+    inputs: ["internal_metrics", "jicofo_log_levels", "xmpp_connect_limit_metrics"]
     address: "0.0.0.0:{{ vector_metrics_port }}"
   # NOTE: healthcheck is intentionally disabled on every loki sink below.
   # With healthchecks enabled, vector refuses to start if the loki endpoint is
@@ -480,6 +480,26 @@ transforms:
         } else {
             .level = "info"
         }
+  # log_to_metric drops a line without the field as an unintentional discard,
+  # which the vector discarded alert counts, so drop unparsed lines here first
+  xmpp_connect_limit_parsed:
+    type: "filter"
+    inputs: ["xmpp_connect_limit_to_structure"]
+    condition: 'exists(.limit_req_status)'
+  # one counter per line of the nginx xmpp-connect limit log, so a shard that
+  # rejects connects shows in prometheus, not only in Loki. No tenant tag: the
+  # client chooses the tenant, so it would give unbounded cardinality.
+  xmpp_connect_limit_metrics:
+    type: "log_to_metric"
+    inputs: ["xmpp_connect_limit_parsed"]
+    metrics:
+      - type: "counter"
+        field: "limit_req_status"
+        name: "xmpp_connect_limited_total"
+        namespace: "nginx"
+        tags:
+          result: "{{ '{{' }} .limit_req_status }}"
+          zone: "{{ '{{' }} .zone }}"
   # e.g., 2025-09-29_14:34:30.Z [3834387] hap-map: starting update-haproxy-map.sh
   haproxy_template_to_structure:
     type: "remap"

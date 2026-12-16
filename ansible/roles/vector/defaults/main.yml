@@ -49,6 +49,7 @@ vector_telegraf_namepass:
   - vector_internal_metrics_cardinality*
   # log-derived counters emitted by vector itself, see vector.yaml.j2 transforms
   - jicofo_log_lines_total
+  - nginx_xmpp_connect_limited_total
 # By default vector routes logs through the Alloy OTEL collector's Loki push API,
 # which forwards on to the regional Loki. Set vector_route_direct_to_loki: true to
 # bypass Alloy and write to Loki directly.
