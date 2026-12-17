@@ -272,6 +272,9 @@ VirtualHost 'v{{ item }}.meet.jitsi'
     {% if prosody_enable_filter_iq_rayo %}
       "filter_iq_rayo";
     {% endif %}
+    {% if prosody_enable_filter_iq_jibri %}
+      "filter_iq_jibri";
+    {% endif %}
 {% if prosody_enable_shortlived_tokens %}
       "short_lived_token";
 {% endif %}
