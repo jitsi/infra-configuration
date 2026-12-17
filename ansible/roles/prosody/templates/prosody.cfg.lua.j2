@@ -919,7 +919,14 @@ Component "breakout.{{ prosody_domain_name }}" "muc"
 {% if prosody_message_moderation_enabled %}
         "muc_message_moderation";
 {% endif %}
+{% if prosody_enable_muc_resource_validate %}
+        -- the occupant resource is the bridge endpoint ID in breakout rooms too
+        "muc_resource_validate";
+{% endif %}
     }
+{% if prosody_enable_muc_resource_validate %}
+    anonymous_strict = {{ prosody_muc_resource_validate_anonymous_strict | lower }};
+{% endif %}
 {% endif %}
 
 {% if prosody_meet_room_metadata_enabled %}
