@@ -1,0 +1,6 @@
+---
+# Maps a nomad_pool_type to a list of ports, such as
+# { general: ["1935", "1940:1945"] }. Nodes without a nomad_pool_type, or with
+# a type that has no key, open nothing. A bare port or an empty value fails the
+# loop, and with it the boot of every node of that pool type.
+iptables_nomad_extra_tcp_ports_by_pool_type: {}
