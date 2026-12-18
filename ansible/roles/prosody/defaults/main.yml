@@ -242,8 +242,10 @@ prosody_package_version: "{{ prosody_url_version }}-1~{{ ansible_distribution_re
 prosody_package_build: "{{ prosody_package_builds[prosody_url_version] | default('1') }}"
 # 13.0.7-1~*1 was replaced upstream by ~*2 within hours: its TLS profile puts X25519MLKEM768 first, which the
 # distro openssl (3.0 on noble) rejects, so prosody has no TLS context and drops every client
+# packages.prosody.im has 13.0.9 only as ~*2, for every distro
 prosody_package_builds:
   "13.0.7": "2"
+  "13.0.9": "2"
 prosody_password_public_key_repo_url: false
 prosody_public_key_repo_url: false
 prosody_rate_limit_cache_size: 10000
