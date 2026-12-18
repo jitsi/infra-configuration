@@ -61,6 +61,8 @@ defaults global_defaults
     {%- set _ = ns.haproxy_datacenters.append(hcv_environment + '-' + region) -%}
   {% endif -%}
 {% endfor -%}
+{% set tier_2_count = haproxy_tier_2_region_count | int -%}
+{% set haproxy_tiers = [ns.haproxy_datacenters[:1], ns.haproxy_datacenters[1:1 + tier_2_count], ns.haproxy_datacenters[1 + tier_2_count:]] -%}
 peers mypeers
 {% for dc in ns.haproxy_datacenters %}{% raw %}{{- range $haproxy := service "haproxy@{% endraw %}{{ dc }}{% raw %}|any" }}
   peer {{ $haproxy.ServiceMeta.hostname }} {{ $haproxy.Address }}:{{ $haproxy.Port }}{{ end }}{% endraw %}{% endfor %}
@@ -227,6 +229,10 @@ frontend www-http from global_defaults
   # check to see if there's a tenant pin and use this if there is no override
   http-request set-var(req.tenant) req.hdr(x-group),regsub(\/,) if has_group !not_group !url_release
   http-request set-var(req.tenant_pin) var(req.tenant),lower,map({{ haproxy_release_tenant_map_path }}) if !url_release
+  # region failover tiers are off unless tiers.map says on
+  http-request set-var(req.tiers_on) str(tiers),map({{ haproxy_tier_map_path }},off)
+  http-request set-var(req.route_release) var(req.live_backend)
+  http-request set-var(req.route_release) var(req.tenant_pin) if { var(req.tenant_pin) -m found } { var(req.tenant_pin),nbsrv gt 0 }
 
   # check if there is a match to ban lists
   http-request set-var(req.ban_room) hdr(X-Room),lower,map({{ haproxy_ban_exact_map_path }})
@@ -267,6 +273,11 @@ frontend www-http from global_defaults
   use_backend {{ $shard.ServiceMeta.shard }} if { path_beg /{{ $shard.ServiceMeta.shard }}/ } OR { hdr(X-Room) -m end _{{ $shard.ServiceMeta.shard }} }{{ end }}{% endraw %}
 {% endif %}
 
+  # region failover tiers of the routed release, then of the live release for a pinned release with no usable tier
+{% raw %}{{- range $release_number := scratch.MapValues "releases" }}{% endraw %}{% for tier in haproxy_tiers %}{% if tier %}{% raw %}
+  use_backend release-{{ $release_number }}{% endraw %}-t{{ loop.index }} if { var(req.tiers_on) -m str on } { var(req.route_release) -m str release-{% raw %}{{ $release_number }}{% endraw %} } { nbsrv(release-{% raw %}{{ $release_number }}{% endraw %}-t{{ loop.index }}) gt 0 }{% endif %}{% endfor %}{% raw %}{{ end }}{{- range $release_number := scratch.MapValues "releases" }}{% endraw %}{% for tier in haproxy_tiers %}{% if tier %}{% raw %}
+  use_backend release-{{ $release_number }}{% endraw %}-t{{ loop.index }} if { var(req.tiers_on) -m str on } { var(req.live_backend) -m str release-{% raw %}{{ $release_number }}{% endraw %} } { var(req.route_release) -m reg ^release-[0-9]+$ } { nbsrv(release-{% raw %}{{ $release_number }}{% endraw %}-t{{ loop.index }}) gt 0 }{% endif %}{% endfor %}{% raw %}{{ end }}
+{% endraw %}
   # use tenant pin if there are servers, otherwise use the GA (live) backend
   use_backend %[var(req.tenant_pin)] if { var(req.tenant_pin) -m found } { var(req.tenant_pin),nbsrv gt 0 }
   use_backend %[var(req.live_backend)]
@@ -366,3 +377,21 @@ backend {{ $release_name }} from global_defaults
 {% for dc in ns.haproxy_datacenters %}{% raw %}{{ $dc_shards := print "signal@{% endraw %}{{ dc }}{% raw %}" }}{{ range $index, $shard := service $dc_shards }}{{ if ne $shard.ServiceMeta.release_number $release_number }}{{ if ne (print "release-" $shard.ServiceMeta.release_number) $live_release_name }}
   server {{ $release_number }}-fallback-{{ $shard.ServiceMeta.shard }} {{ $shard.Address }}:{{ $shard.ServiceMeta.http_backend_port }} id {{ $shard_int := $shard.ServiceMeta.shard_id | parseInt }}{{ add $shard_int 10 }} backup ssl verify none no-check agent-check agent-port {{ $shard.ServiceMeta.signal_sidecar_agent_port }} agent-inter {{ env "HAPROXY_AGENT_CHECK_INTERVAL" }} weight 256{{ end }}{{ end }}{{ end }}{% endraw %}{% endfor %}{% raw %}
 {{ end }}{% endraw %}
+{% raw %}{{ range $release_number := scratch.MapValues "releases" }}{% endraw %}{% for tier in haproxy_tiers %}{% if tier %}{% set k = loop.index %}{% raw %}
+
+backend release-{{ $release_number }}{% endraw %}-t{{ k }} from global_defaults
+  acl stick_token hdr_reg(X-Room) .+
+  acl stick_token_flag hdr_reg(X-StickTokenFlag) .+
+  option forwardfor
+  default-server maxconn 2000000 inter {{ haproxy_check_interval }} fall {{ haproxy_backend_fall_count }} rise {{ haproxy_backend_rise_count }}
+  balance hdr(X-StickToken)
+  hash-type consistent {{ haproxy_hash_function }}
+  hash-balance-factor 150
+  stick match hdr(X-StickToken) table {{ haproxy_backend_name }} if stick_token
+  stick store-request hdr(X-StickToken) table {{ haproxy_backend_name }} if stick_token stick_token_flag
+  # weight 0 servers take only stick matches; each tracks the 1 agent-checked line of its shard
+{%- for tier_j in haproxy_tiers %}{% set j = loop.index %}{% for dc in tier_j %}{% raw %}{{ range $shard := service "signal@{% endraw %}{{ dc }}{% raw %}" }}{% endraw %}{% if j == k %}{% raw %}{{ if eq $shard.ServiceMeta.release_number $release_number }}
+  server {{ $release_number }}-{{ $shard.ServiceMeta.shard }} {{ $shard.Address }}:{{ $shard.ServiceMeta.http_backend_port }} id {{ $shard_int := $shard.ServiceMeta.shard_id | parseInt }}{{ add $shard_int 10 }} ssl verify none no-check agent-check agent-port {{ $shard.ServiceMeta.signal_sidecar_agent_port }} agent-inter {{ env "HAPROXY_AGENT_CHECK_INTERVAL" }} weight 256{{ else }}
+  server {{ $release_number }}-fallback-{{ $shard.ServiceMeta.shard }} {{ $shard.Address }}:{{ $shard.ServiceMeta.http_backend_port }} id {{ $shard_int := $shard.ServiceMeta.shard_id | parseInt }}{{ add $shard_int 10 }} ssl verify none weight 0 track release-{{ $shard.ServiceMeta.release_number }}-t{% endraw %}{{ j }}{% raw %}/{{ $shard.ServiceMeta.release_number }}-{{ $shard.ServiceMeta.shard }}{{ end }}{% endraw %}{% else %}{% raw %}
+  server {{ $release_number }}-fallback-{{ $shard.ServiceMeta.shard }} {{ $shard.Address }}:{{ $shard.ServiceMeta.http_backend_port }} id {{ $shard_int := $shard.ServiceMeta.shard_id | parseInt }}{{ add $shard_int 10 }} ssl verify none weight 0 track release-{{ $shard.ServiceMeta.release_number }}-t{% endraw %}{{ j }}{% raw %}/{{ $shard.ServiceMeta.release_number }}-{{ $shard.ServiceMeta.shard }}{% endraw %}{% endif %}{% raw %}{{ end }}{% endraw %}{% endfor %}{% endfor %}{% endif %}{% endfor %}{% raw %}{{ end }}
+{% endraw %}
