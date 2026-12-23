@@ -200,21 +200,21 @@ server {
 
 {% if jitsi_meet_enable_voice_agent_api %}
     # voice-agent provisioning API (prosody voice_agent_component): bearer-authenticated, server to server
-    location ~ ^/voice-agent/(invite|dismiss|list|get|events|status|dial)$ {
+    location ~ ^/voice-agent/(invite|dismiss|list|get|events|chat|status|dial)$ {
         proxy_pass http://127.0.0.1:5280;
         limit_req zone=voice-agent burst=20 nodelay;
         proxy_http_version 1.1;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header Host {{ jitsi_meet_xmpp_domain_name }};
 
-        # /events is a text/event-stream; prosody sends a keepalive every 15 s
+        # /events and GET /chat are text/event-streams; prosody sends a keepalive every 15 s
         proxy_buffering off;
         tcp_nodelay on;
         add_header "Cache-Control" "no-cache, no-store";
     }
 
     # the tenant-prefixed form callers use so HAProxy routes by tenant and ?room=; the module reads the conference
-    location ~ ^/([^/?&:'"]+)/voice-agent/(invite|dismiss|list|get|events|status|dial)$ {
+    location ~ ^/([^/?&:'"]+)/voice-agent/(invite|dismiss|list|get|events|chat|status|dial)$ {
         rewrite ^/[^/]+/(voice-agent/.*)$ /$1;
     }
 
@@ -669,21 +669,21 @@ server {
 
 {% if jitsi_meet_enable_voice_agent_api %}
     # voice-agent provisioning API (prosody voice_agent_component): bearer-authenticated, server to server
-    location ~ ^/voice-agent/(invite|dismiss|list|get|events|status|dial)$ {
+    location ~ ^/voice-agent/(invite|dismiss|list|get|events|chat|status|dial)$ {
         proxy_pass http://127.0.0.1:5280;
         limit_req zone=voice-agent burst=20 nodelay;
         proxy_http_version 1.1;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header Host {{ jitsi_meet_xmpp_domain_name }};
 
-        # /events is a text/event-stream; prosody sends a keepalive every 15 s
+        # /events and GET /chat are text/event-streams; prosody sends a keepalive every 15 s
         proxy_buffering off;
         tcp_nodelay on;
         # no add_header here: it would replace the server-level headers (HSTS, Cache-Control)
     }
 
     # the tenant-prefixed form callers use so HAProxy routes by tenant and ?room=; the module reads the conference
-    location ~ ^/([^/?&:'"]+)/voice-agent/(invite|dismiss|list|get|events|status|dial)$ {
+    location ~ ^/([^/?&:'"]+)/voice-agent/(invite|dismiss|list|get|events|chat|status|dial)$ {
         rewrite ^/[^/]+/(voice-agent/.*)$ /$1;
     }
 

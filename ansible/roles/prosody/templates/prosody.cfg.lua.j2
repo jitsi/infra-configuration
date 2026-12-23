@@ -546,6 +546,9 @@ VirtualHost "{{ prosody_domain_name }}"
 {% endif %}
         voice_agent_status_secret = "{{ prosody_voice_agent_status_secret }}"
         voice_agent_dial_secret = "{{ prosody_voice_agent_dial_secret }}"
+{% if prosody_voice_agent_chat_enabled %}
+        voice_agent_chat_enabled = true
+{% endif %}
 {% if prosody_voice_agent_webhook_secret %}
         voice_agent_webhook_secret = "{{ prosody_voice_agent_webhook_secret }}"
 {% endif %}
