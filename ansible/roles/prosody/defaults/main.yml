@@ -313,6 +313,9 @@ prosody_visitors_queue_service_url: false
 prosody_voice_agent_enabled: false
 # Hosts (exact or .suffix) lifecycle webhooks may be posted to; empty allows any.
 prosody_voice_agent_callback_allowed_hosts: []
+# An agent invited with chat reads the public chat of the participants who allowed it and writes to it. Needs a
+# jitsi-meet whose consent prompt names the chat.
+prosody_voice_agent_chat_enabled: false
 prosody_voice_agent_dial_secret: "{{ secrets_prosody_voice_agent_dial }}"  # the relay's AGENT_PROVISIONING_TOKEN
 prosody_voice_agent_status_secret: "{{ secrets_jicofo_voice_agent_status }}"  # jicofo's agent.status.token
 prosody_voice_agent_webhook_secret: "{{ secrets_prosody_voice_agent_webhook | default(false) }}"
