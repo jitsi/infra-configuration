@@ -332,6 +332,9 @@ jitsi_meet_time_timer_suppress_for_seconds: false
 jitsi_meet_title_metadata_override: false
 jitsi_meet_token_auth_inline: false
 jitsi_meet_token_auth_url: false
+# send the XMPP token in a header instead of the URL (config.tokenInHeader), so that it stays out of the proxies'
+# access logs; every prosody that the clients reach needs a mod_jitsi_session that reads it from there
+jitsi_meet_token_in_header: false
 jitsi_meet_token_logout_url: false
 jitsi_meet_token_match_tenant: false
 jitsi_meet_token_sso: false
