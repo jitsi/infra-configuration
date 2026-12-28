@@ -1,0 +1,1 @@
+{{ $tiers_key := print "haproxy/" (env "ENVIRONMENT") "/tiers" }}tiers {{ if eq (keyOrDefault $tiers_key "off") "on" }}on{{ else }}off{{ end }}
