@@ -64,7 +64,7 @@
     dest: "/opt/firezone/docker-compose.yml"
 
 - name: Generate firezone environment
-  ansible.builtin.shell: docker run --rm firezone/firezone bin/gen-env > /opt/firezone/.env
+  ansible.builtin.shell: docker run --rm {{ firezone_image }} bin/gen-env > /opt/firezone/.env
 
 - name: Change config URL
   ansible.builtin.lineinfile:
