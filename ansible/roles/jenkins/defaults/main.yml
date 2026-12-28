@@ -10,6 +10,9 @@ jenkins_ssl_key_name: "{{ jitsi_net_ssl_key_name }}"
 jenkins_install_flag: true
 # Pin a commit tag per site: a recreated container takes whatever :latest points to.
 jenkins_image: "aaronkvanmeerten/ops-jenkins:latest"
+# Extra environment for the container, such as OPS_AGENT_IMAGE or the *_MIRROR_REPO
+# variables that casc.yaml in the image reads. An empty value is passed as empty.
+jenkins_container_env: {}
 
 # SAML SSO Configuration
 jenkins_saml_enabled: false
