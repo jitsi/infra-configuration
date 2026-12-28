@@ -12,6 +12,9 @@ ExecStartPre=-/usr/bin/docker create -m 0b -p 8080:8080 -p 50000:50000 \
   --env JENKINS_URL={{ jenkins_root_url }} \
   --env PLUGINS_FORCE_UPGRADE=true \
   --env TRY_UPGRADE_IF_NO_MARKER=true \
+{% for name, value in jenkins_container_env.items() %}
+  --env {{ name }}={{ value }} \
+{% endfor %}
 {% if jenkins_saml_enabled | default(false) %}
   --env CASC_JENKINS_CONFIG=/home/jenkins/casc.yaml,/home/jenkins/secrets/casc-saml.yaml \
   --env SAML_DISPLAY_NAME_ATTR={{ jenkins_saml_display_name_attr | default('http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name') }} \
