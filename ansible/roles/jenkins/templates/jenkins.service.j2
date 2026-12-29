@@ -8,6 +8,8 @@ ExecStartPre=-/usr/bin/docker create -m 0b -p 8080:8080 -p 50000:50000 \
   --name jenkins \
   --add-host=host.docker.internal:host-gateway \
   --privileged \
+  --group-add {{ ansible_facts.getent_group['docker'][1] }} \
+  --env DOCKER_GID={{ ansible_facts.getent_group['docker'][1] }} \
   --env DOCKER_TLS_CERTDIR=/certs \
   --env JENKINS_URL={{ jenkins_root_url }} \
   --env PLUGINS_FORCE_UPGRADE=true \

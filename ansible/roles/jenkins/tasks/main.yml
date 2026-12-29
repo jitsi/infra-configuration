@@ -64,6 +64,11 @@
   when: jenkins_saml_enabled | default(false)
   notify: Restart jenkins service
 
+- name: Look up the docker group of the host
+  ansible.builtin.getent:
+    database: group
+    key: docker
+
 - name: Systemd jenkins service
   ansible.builtin.template:
     mode: 0644
