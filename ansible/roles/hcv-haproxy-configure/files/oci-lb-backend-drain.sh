@@ -43,11 +43,12 @@ INSTANCE_POOL_DETAILS="$(oci compute-management instance-pool get --instance-poo
 #     "port": 80,
 #     "vnic-selection": "PrimaryVnic"
 #   }
-LB_DETAILS="$(echo "$INSTANCE_POOL_DETAILS" | jq '.data."load-balancers"|first')"
+# a pool can have more than one attachment, in any order: take the one for our port
+MY_PORT=80
+LB_DETAILS="$(echo "$INSTANCE_POOL_DETAILS" | jq --argjson port "$MY_PORT" '[.data."load-balancers"[] | select(.port == $port)] | first')"
 
-
-BACKEND_SET_NAME="$(echo "$LB_DETAILS" | jq -r '."backend-set-name"')"
-LB_ID="$(echo "$LB_DETAILS" | jq -r '."load-balancer-id"')"
+BACKEND_SET_NAME="$(echo "$LB_DETAILS" | jq -r '."backend-set-name" // empty')"
+LB_ID="$(echo "$LB_DETAILS" | jq -r '."load-balancer-id" // empty')"
 
 if [ -z "$BACKEND_SET_NAME" ]; then
   log_msg "no backend set name found; exiting"
@@ -60,7 +61,6 @@ if [ -z "$LB_ID" ]; then
 fi
 
 MY_IP="$(curl -s curl http://169.254.169.254/opc/v1/vnics/ | jq -r .[0].privateIp)"
-MY_PORT=80
 log_msg "Setting instance $MY_IP to drain: $DRAIN_STATE in lb $LB_ID backend $BACKEND_SET_NAME"
 
 # edit the backend set to drain the instance
