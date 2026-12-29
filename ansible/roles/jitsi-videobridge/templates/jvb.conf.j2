@@ -228,7 +228,7 @@ ice4j {
     udp.receive-buffer-size = {{ jvb_udp_buffer_size }}
     mapping.aws.enabled = false
 {% if jvb_stun_mapping_enabled %}
-    mapping.stun.addresses = [ "meet-jit-si-turnrelay.jitsi.net:443" ]
+    mapping.stun.addresses = {{ jvb_stun_mapping_addresses | to_json }}
 {% else %}
     mapping.stun.enabled = false
 {% endif %}
