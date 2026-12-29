@@ -211,6 +211,7 @@ jvb_single_harvester_port: 10000
 jvb_skip_authentication_for_silence: false
 jvb_ssrc_limit_audio: 50
 jvb_ssrc_limit_video: 50
+jvb_stun_mapping_addresses: ["meet-jit-si-turnrelay.jitsi.net:443"]
 jvb_stun_mapping_enabled: true
 jvb_systemd_service_name: "jitsi-videobridge2"
 jvb_udp_buffer_max_backlog: 100000
