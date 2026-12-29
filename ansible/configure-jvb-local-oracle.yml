@@ -12,7 +12,6 @@
     - secrets/jvb.yml
     - secrets/consul.yml
     - secrets/jvb-ddns.yml
-    - secrets/jvb-ddns-aws.yml
     - secrets/asap-keys.yml
     - roles/jitsi-repo/defaults/main.yml
     - roles/jitsi-videobridge/defaults/main.yml
@@ -204,11 +203,11 @@
           jvb_version: "{{ jvb_version.stdout }}"
     - { role: "autoscaler-sidecar", tags: "autoscaler-sidecar",
         autoscaler_instance_type: "JVB", autoscaler_install_flag: false, autoscaler_configure_flag: true,
-        jitsi_autoscaler_sidecar: "{{ autoscaler_sidecar_jvb_flag }}", jvb_ddns_cleanup_flag: false}
+        jitsi_autoscaler_sidecar: "{{ autoscaler_sidecar_jvb_flag }}"}
     - { role: "consul-agent", tags: "consul", consul_install_flag: false}
     - { role: "consul-service-start", tags: "consul-service-start"}
     - { role: "jitsi-videobridge", tags: "jitsi-videobridge",
-        jvb_image_build_flag: false, jvb_install_flag: false, jvb_configure_flag: true, jvb_ddns_cleanup_flag: false }
+        jvb_image_build_flag: false, jvb_install_flag: false, jvb_configure_flag: true }
     - { role: "consul-template", tags: "consul-template", consul_template_install_flag: false,
         consul_template_configure_flag: true, when: jvb_enable_consul_template }
     - { role: "consul-telegraf", tags: "consul-telegraf" }

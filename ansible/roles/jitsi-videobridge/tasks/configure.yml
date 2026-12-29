@@ -350,22 +350,6 @@
     daemon_reload: true
   when: not jvb_image_build_flag and ansible_service_mgr == "systemd"
 
-- name: Create directory for AWS credentials
-  ansible.builtin.file:
-    mode: 0644
-    path: "/home/{{ jvb_health_check_cron_user }}/.aws"
-    state: directory
-    owner: "{{ jvb_health_check_cron_user }}"
-  when: jvb_cloud_provider == "oracle" and jvb_ddns_cleanup_flag
-
-- name: AWS credentials
-  ansible.builtin.template:
-    src: aws_credentials.j2
-    dest: "/home/{{ jvb_health_check_cron_user }}/.aws/credentials"
-    mode: 0640
-    owner: "{{ jvb_health_check_cron_user }}"
-  when: jvb_cloud_provider == "oracle" and jvb_ddns_cleanup_flag
-
 - name: Add JVB health check user to cron allow
   ansible.builtin.lineinfile:
     mode: 0644

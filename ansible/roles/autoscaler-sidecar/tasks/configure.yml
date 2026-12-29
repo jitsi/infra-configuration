@@ -82,22 +82,6 @@
     enabled: true
   when: not autoscaler_sidecar_start_service
 
-- name: Create directory for AWS credentials
-  ansible.builtin.file:
-    owner: "{{ autoscaler_username }}"
-    mode: 0750
-    path: "{{ autoscaler_user.homedir }}/.aws"
-    state: directory
-  when: autoscaler_cloud_provider == "oracle" and jvb_ddns_cleanup_flag
-
-- name: AWS credentials
-  ansible.builtin.template:
-    src: aws_credentials.j2
-    dest: "{{ autoscaler_user.homedir }}/.aws/credentials"
-    mode: 0640
-    owner: "{{ autoscaler_username }}"
-  when: autoscaler_cloud_provider == "oracle" and jvb_ddns_cleanup_flag
-
 # Run the the health checker regularly
 - name: Sidecar health check script cron
   ansible.builtin.cron:
