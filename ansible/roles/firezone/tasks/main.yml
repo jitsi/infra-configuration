@@ -87,6 +87,20 @@
     regexp: "^DEFAULT_CLIENT_ALLOWED_IPS="
     line: "DEFAULT_CLIENT_ALLOWED_IPS={{ firezone_network_ips }}"
 
+- name: Change the client network
+  ansible.builtin.lineinfile:
+    dest: /opt/firezone/.env
+    state: present
+    regexp: "^WIREGUARD_IPV4_NETWORK="
+    line: "WIREGUARD_IPV4_NETWORK={{ firezone_wireguard_ipv4_network }}"
+
+- name: Change the gateway address in the client network
+  ansible.builtin.lineinfile:
+    dest: /opt/firezone/.env
+    state: present
+    regexp: "^WIREGUARD_IPV4_ADDRESS="
+    line: "WIREGUARD_IPV4_ADDRESS={{ firezone_wireguard_ipv4_address }}"
+
 - name: Bring up postgres and firezone in Docker
   ansible.builtin.command:
     cmd: docker compose up -d
