@@ -217,7 +217,6 @@ jitsi_meet_enable_virtual_background_v2: false
 # proxy the prosody voice-agent provisioning API (/voice-agent/*) on this host
 jitsi_meet_enable_voice_agent_api: false
 jitsi_meet_enable_welcome_page: true
-jitsi_meet_enable_webhid_feature: false
 jitsi_meet_enable_xmpp_websockets: true
 jitsi_meet_environment_type: dev
 jitsi_meet_filesharing_api_url: false
