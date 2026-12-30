@@ -21,13 +21,25 @@
     chdir="{{ pjsua_src_path }}"
     creates="{{ pjsua_src_path }}/config.status"
 
+# The build names the binary after the target that configure found. That is
+# aarch64-unknown-linux-gnu on arm, but x86_64-pc-linux-gnu on x86, so take the
+# name from the build and do not make it up from the architecture.
+- name: read the target name of the pjsua build
+  become: true
+  command: sed -n 's/^export TARGET_NAME := //p' build.mak
+  args:
+    chdir: "{{ pjsua_src_path }}"
+  register: pjsua_target_name
+  changed_when: false
+  failed_when: pjsua_target_name.rc != 0 or (pjsua_target_name.stdout | trim | length) == 0
+
 - name: make dep and make for pjsua
   become: true
   shell: >
     make dep && make
     chdir="{{ pjsua_src_path }}"
-    creates="{{ pjsua_src_path }}/pjsip-apps/bin/pjsua-{{ ansible_architecture }}-unknown-linux-gnu"
+    creates="{{ pjsua_src_path }}/pjsip-apps/bin/pjsua-{{ pjsua_target_name.stdout | trim }}"
 
 - name: copy pjsua into /usr/local/bin
   become: true
-  copy: remote_src=True src="{{ pjsua_src_path }}/pjsip-apps/bin/pjsua-{{ ansible_architecture }}-unknown-linux-gnu" dest="/usr/local/bin/pjsua" mode=0755
+  copy: remote_src=True src="{{ pjsua_src_path }}/pjsip-apps/bin/pjsua-{{ pjsua_target_name.stdout | trim }}" dest="/usr/local/bin/pjsua" mode=0755
