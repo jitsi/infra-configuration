@@ -139,6 +139,7 @@
         state: restarted
 
   roles:
+    - { role: "jenkins-sshkey", tags: "jenkins-sshkey"}
     - { role: "iptables-serf", tags: "iptables-serf"}
     - { role: "iptables-nomad", tags: "iptables-nomad"}
     - { role: "logrotate", tags: "logrotate"}
