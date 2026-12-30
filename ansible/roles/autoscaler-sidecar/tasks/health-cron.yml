@@ -1,0 +1,10 @@
+---
+# Run the the health checker regularly
+- name: Sidecar health check script cron
+  ansible.builtin.cron:
+    user: root
+    state: present
+    name: "Sidecar health check script"
+    minute: "*"
+    hour: "*"
+    job: "{{ autoscaler_health_script }} > /tmp/health-sidecar-cron-output 2>&1"
