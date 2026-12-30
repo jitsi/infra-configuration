@@ -356,7 +356,13 @@ Component 'conference.v{{ item }}.meet.jitsi' 'muc'
 {% if prosody_enable_muc_occupant_session %}
         "muc_occupant_session";
 {% endif %}
+{% if prosody_enable_muc_resource_validate %}
+        "muc_resource_validate";
+{% endif %}
     }
+{% if prosody_enable_muc_resource_validate %}
+    anonymous_strict = {{ prosody_muc_resource_validate_anonymous_strict | lower }};
+{% endif %}
     muc_room_default_presence_broadcast = {
         visitor = false;
         participant = true;
