@@ -29,6 +29,9 @@ var config = {
 {% if jitsi_meet_token_auth_inline %}
     tokenAuthInline: true,
 {% endif %}
+{% if jitsi_meet_token_in_header %}
+    tokenInHeader: true,
+{% endif %}
 {% if jitsi_meet_token_logout_url %}
     tokenLogoutUrl: '{{jitsi_meet_token_logout_url}}',
 {% endif %}
