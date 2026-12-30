@@ -20,7 +20,7 @@
     dest: "{{ consul_template_home }}/templates/{{ item.src | basename }}"
   with_items: "{{ consul_template_template_files }}"
   when: consul_template_template_files | length > 0
-  notify: Restart consul-template
+  register: consul_template_files_copy
 
 - name: Copy template templates
   ansible.builtin.template:
@@ -29,10 +29,12 @@
     dest: "{{ consul_template_home }}/templates/{{ item.dest if item.dest is defined else item.src | basename | regex_replace('^(.*).j2$', '\\1') }}"
   with_items: "{{ consul_template_template_templates }}"
   when: consul_template_template_templates | length > 0
-  notify: Restart consul-template
+  register: consul_template_templates_copy
 
+# not a handler: on a first boot that restarts the service seconds after this task
+# starts it, and kills the command hook of the first render
 - name: Start consul-template service
   ansible.builtin.service:
     name: consul-template
-    state: started
+    state: "{{ 'restarted' if consul_template_files_copy is changed or consul_template_templates_copy is changed else 'started' }}"
     enabled: true

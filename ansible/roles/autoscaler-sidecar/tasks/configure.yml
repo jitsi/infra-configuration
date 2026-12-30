@@ -82,12 +82,8 @@
     enabled: true
   when: not autoscaler_sidecar_start_service
 
-# Run the the health checker regularly
-- name: Sidecar health check script cron
-  ansible.builtin.cron:
-    user: root
-    state: present
-    name: "Sidecar health check script"
-    minute: "*"
-    hour: "*"
-    job: "{{ autoscaler_health_script }} > /tmp/health-sidecar-cron-output 2>&1"
+# the check terminates an instance whose sidecar does not answer, so it must not run
+# before the sidecar does
+- name: Install sidecar health check cron
+  ansible.builtin.include_tasks: health-cron.yml
+  when: autoscaler_sidecar_start_service

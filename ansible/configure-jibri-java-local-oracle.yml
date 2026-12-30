@@ -131,6 +131,14 @@
       ansible.builtin.service:
         name: "{{ autoscaler_sidecar_service_name | default('jitsi-autoscaler-sidecar') }}"
         state: started
+
+    - name: Install sidecar health check cron
+      ansible.builtin.include_role:
+        name: autoscaler-sidecar
+        tasks_from: health-cron.yml
+      vars:
+        # the role's nodejs dependency installs when this is true, which is the default
+        autoscaler_install_flag: false
   roles:
     - { role: "iptables-consul", tags: "iptables"}
     - role: "wavefront"
